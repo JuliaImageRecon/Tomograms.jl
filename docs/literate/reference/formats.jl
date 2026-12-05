@@ -72,7 +72,8 @@ all(index_to_world(g, (i + 1, j + 1, k + 1)) ≈ (A * [i, j, k, 1])[1:3] for i i
 Tomograms.origin(transform_geometry(g, transform_between(RAS(), LPS())))
 
 # An sform may also contain a shear, which a [`GridGeometry`](@ref) does not represent: its
-# direction must have orthonormal columns.
+# direction must have orthonormal columns. With NIfTI.jl loaded, `Tomogram(niread(path))` does this
+# conversion for a file, and `niwrite(path, img)` the reverse (see [NIfTI Files](@ref)).
 #
 # ## ImageGeoms.jl
 #
