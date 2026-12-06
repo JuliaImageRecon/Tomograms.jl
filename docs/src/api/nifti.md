@@ -1,0 +1,24 @@
+# NIfTI Files
+
+With [NIfTI.jl](https://github.com/JuliaNeuroscience/NIfTI.jl) loaded, a package extension writes
+images to NIfTI files and reads them back. [Conventions of Formats and Packages](@ref) shows how the
+affine matrix of NIfTI translates into a grid geometry.
+
+```@example nifti
+using Tomograms, NIfTI
+
+g = GridGeometry((64, 64, 32); spacing=(0.5, 0.5, 1.0), center=(0, 0, 0), space=LPS())
+img = Tomogram(rand(Float32, 64, 64, 32, 3), g;
+               dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time=NumericAxis(0:2; unit="s")))
+path = joinpath(mktempdir(), "image.nii.gz")
+niwrite(path, img)
+
+back = Tomogram(niread(path))
+summary(back), isapprox(geometry(back), transform_geometry(g, transform_between(LPS(), RAS())))
+```
+
+```@docs
+NIfTI.NIVolume(::AbstractTomogram)
+NIfTI.niwrite(::AbstractString, ::AbstractTomogram)
+Tomogram(::NIfTI.NIVolume)
+```
