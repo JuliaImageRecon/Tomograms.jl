@@ -186,7 +186,7 @@ comparison, on the device of the labels. Throws an `ArgumentError` if there is n
 function segment(seg::Segmentation, name::AbstractString)
   s = findsegment(seg, name)
   layer = isnothing(layerdim(dims(seg))) ? seg.image : seg.image[layerindices(dims(seg), s.layer)...]
-  # into an array like the labels (on the CPU an Array{Bool}, not a BitArray, which has no kernel backend)
+  # into an array like the labels (on the CPU an Array{Bool}, not a BitArray, which resample fills in one thread)
   data = parent(layer)
   mask = similar(data, Bool)
   mask .= data .== s.value

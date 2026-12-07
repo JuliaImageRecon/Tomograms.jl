@@ -68,16 +68,16 @@ indexing with ranges, `permutedims`, broadcasting and reductions, give images ag
 **Transforms and resampling.** Composing or applying a transform throws an error if the spaces do
 not match. `resample`
 puts an image onto another grid; if the spaces differ, it goes through a transform. Nearest-neighbor
-and multilinear interpolation run in one KernelAbstractions kernel on CPUs and GPUs. B-splines use
-Interpolations.jl and run on the CPU. Other packages can add their own resamplers. Integer images
-such as label maps are resampled with the nearest neighbor by default, so labels are not averaged.
+and multilinear interpolation run in Julia's threads on the CPU and in a KernelAbstractions kernel
+on GPUs. B-splines use Interpolations.jl and run on the CPU. Other packages can add their own
+resamplers. Integer images such as label maps are resampled with the nearest neighbor by default,
+so labels are not averaged.
 
 **Segmentations.** A `Segmentation` stores named segments, such as organs, on a grid, however an
 algorithm or a person drew them. Overlapping segments lie in layers.
 
 **Extension by other packages.** Other packages add spaces, resamplers and image types by
-subtyping. Tomograms itself depends only on Adapt, Interpolations, KernelAbstractions, LinearAlgebra
-and StaticArrays.
+subtyping. Tomograms itself depends only on Adapt, Interpolations, LinearAlgebra and StaticArrays.
 
 **Data types only.** Tomograms holds the results: reconstructed images, segmentations
 and transforms. The algorithms that compute them, such as reconstruction, segmentation and
