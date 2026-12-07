@@ -96,6 +96,8 @@ end
   # the spacing as voxel widths, which ITK reads as its spacing; an sform without a qform
   @test h.pixdim[2:4] == (0.5, 2.0, 1.25)
   @test (h.sform_code, h.qform_code) == (1, 0)
+  # echo times are not NIfTI's time: dimension 4 has no step and no unit of time (2 is mm)
+  @test (h.toffset, h.pixdim[5], h.xyzt_units) == (0, 0, 2)
   # data on a GPU is copied to the CPU, without scalar indexing
   JLArrays.allowscalar(false)
   @test NIVolume(adapt(JLArray, img)).raw == vol.raw
@@ -112,21 +114,80 @@ end
                      (ComplexF32, RAS(), [0 0 1; 1 0 0; 0 1 0]))
     g = GridGeometry((5, 4, 3); spacing=(0.75, 1.5, 2.25), origin=(12.5, -40.25, 7.0), direction=D, space=sp)
     data = rand(T, 5, 4, 3, 2, 2)
-    niwrite(path, Tomogram(data, g))
+    @test_logs niwrite(path, Tomogram(data, g))
     back = Tomogram(niread(path))
     @test parent(back) == data && eltype(back) == T
     # the same voxels, written in RAS, up to the Float32 of the header
     ras = sp == RAS() ? g : transform_geometry(g, transform_between(LPS(), RAS()))
     @test space(back) == RAS() && isapprox(geometry(back), ras)
   end
+  # a grid in DefaultSpace with the default origin and direction is written without codes, with only
+  # its spacing (method 1 of nifti1.h), and comes back the same, without a warning
+  g = GridGeometry((4, 3, 2); spacing=(0.5, 2.0, 1.25))
+  data = rand(Float32, 4, 3, 2)
+  @test_logs niwrite(path, Tomogram(data, g))
+  h = niread(path).header
+  @test (h.sform_code, h.qform_code, h.pixdim[2:4]) == (0, 0, (0.5, 2.0, 1.25))
+  back = Tomogram(niread(path))
+  @test parent(back) == data && isapprox(geometry(back), g)
+  # a grid there with another origin or direction loses the positions of its voxels, with a warning
+  for other in (GridGeometry((4, 3, 2); spacing=(0.5, 2.0, 1.25), origin=(1.0, 2.0, 3.0)),
+                GridGeometry((4, 3, 2); spacing=(0.5, 2.0, 1.25), direction=[1 0 0; 0 1 0; 0 0 -1]))
+    @test_logs (:warn, r"grid in DefaultSpace, not the positions") NIVolume(Tomogram(data, other))
+  end
+  # so does a grid in a space of another package; the warning comes once per type of space, also
+  # when a loop writes many files, and the next type of space gets its own
+  struct Session <: AbstractSpace
+    id::Int
+  end
+  sessions = [Tomogram(data, GridGeometry((4, 3, 2); spacing=(0.5, 2.0, 1.25), space=Session(k))) for k in 1:3]
+  @test_logs (:warn, r"grid in Session, not the positions .* space=LPS\(\)") (:warn, r"grid in DefaultSpace") begin
+    foreach(s -> niwrite(path, s), sessions)
+    NIVolume(Tomogram(data, GridGeometry((4, 3, 2); origin=(1.0, 2.0, 3.0))))
+  end
+end
+
+@testitem "NIfTI: time axis" tags = [:extensions] begin
+  using NIfTI
+  g = GridGeometry((4, 3, 2); spacing=(1.0, 1.0, 2.0), space=RAS())
+  data = rand(Float32, 2, 4, 3, 2, 5)
+  # an MPI series with the contrasts first, 21.5 ms per frame from 1 s on: the time axis follows the
+  # grid as NIfTI's dimension 4, and the header holds its first value, step and unit (code 8, s)
+  frames = NumericAxis(1.0 .+ 0.0215 .* (0:4); unit="s")
+  img = Tomogram(data, g; dims=(contrast=CategoricalAxis(["A", "B"]), x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time=frames))
+  vol = NIVolume(img)
+  @test vol.raw == permutedims(data, (2, 3, 4, 5, 1))
+  @test (vol.header.toffset, vol.header.pixdim[5], vol.header.xyzt_units) == (1, 0.0215f0, 2 + 8)
+  path = joinpath(mktempdir(), "series.nii")
+  niwrite(path, img)
+  back = Tomogram(niread(path))
+  @test keys(Tomograms.dims(back)) == (:x1, :x2, :x3, :time, :dim_5)
+  @test Tomograms.dims(back).time ≈ frames && Tomograms.unit(Tomograms.dims(back).time) == "s"
+  # the header's timing for the time axis t: in μs, code 24; none for uneven or falling steps, for
+  # times that its Float32 numbers do not give back to a hundredth of a step, and for minutes
+  function written(t)
+    h = NIVolume(Tomogram(rand(Float32, 4, 3, 2, length(t)), g; dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time=t))).header
+    (h.toffset, h.pixdim[5], h.xyzt_units)
+  end
+  @test written(NumericAxis(0:250:1000; unit="μs")) == (0, 250, 2 + 24)
+  @test written(NumericAxis([0.0, 0.5, 2.0, 2.5, 3.0]; unit="s")) == (0, 0, 2)
+  @test written(NumericAxis(3.0:-0.5:1.0; unit="s")) == (0, 0, 2)
+  @test written(NumericAxis(1.7e9 + 0.25 .+ (0:4); unit="s")) == (0, 0, 2)
+  @test written(NumericAxis(0:4; unit="min")) == (0, 0, 2)
+  # a file has a time axis only with a step, a unit of time and more than one entry along dimension 4
+  t = Tomograms.dims(Tomogram(NIVolume(rand(Float32, 2, 2, 2, 3); time_step=5, toffset=2, xyzt_units=0x12))).time
+  @test t == 2:5:12 && Tomograms.unit(t) == "ms"
+  @test :time ∉ keys(Tomograms.dims(Tomogram(NIVolume(rand(Float32, 2, 2, 2, 3); time_step=2, xyzt_units=0x02))))
+  @test :time ∉ keys(Tomograms.dims(Tomogram(NIVolume(rand(Float32, 2, 2, 2, 1); time_step=2, xyzt_units=0x0a))))
+  # nor with a unit of frequency (code 32, Hz), nor with the defaults of NIfTI.jl, which have no step
+  @test :time ∉ keys(Tomograms.dims(Tomogram(NIVolume(rand(Float32, 2, 2, 2, 3); time_step=2, xyzt_units=0x22))))
+  @test :time ∉ keys(Tomograms.dims(Tomogram(NIVolume(rand(Float32, 2, 2, 2, 3)))))
 end
 
 @testitem "NIfTI: what is refused" tags = [:extensions] begin
   using NIfTI
   g = GridGeometry((4, 3, 2); spacing=(1.0, 1.0, 2.0), space=LPS())
   img = Tomogram(rand(Float32, 4, 3, 2), g)
-  # other spaces need a transform first
-  @test_throws ArgumentError NIVolume(Tomogram(rand(Float32, 4, 3, 2), GridGeometry((4, 3, 2))))
   # a slice that dropped its third axis; with the axis, it is written
   @test_throws ArgumentError NIVolume(img[x3=1])
   @test size(NIVolume(img[x3=1:1]).raw) == (4, 3, 1)
@@ -152,9 +213,6 @@ end
   @test space(Tomogram(vol)) == RAS()
   vol.header.sform_code = 4
   @test space(Tomogram(vol)) == DefaultSpace()
-  # without both codes, only the widths, as in method 1 of nifti1.h
-  g = geometry(Tomogram(NIVolume(rand(Float32, 3, 3, 3); voxel_size=(2, 3, 4))))
-  @test space(g) == DefaultSpace() && spacing(g) == [2, 3, 4]
   # lengths in meters (here with seconds for time) and in micrometers become millimeters
   A = Float32[0.5 0 0 1; 0 0.5 0 2; 0 0 0.5 3]
   @test spacing(geometry(Tomogram(NIVolume(rand(Float32, 2, 2, 2); orientation=A, xyzt_units=0x09)))) == [500, 500, 500]

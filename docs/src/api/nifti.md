@@ -1,8 +1,10 @@
 # NIfTI Files
 
 With [NIfTI.jl](https://github.com/JuliaNeuroscience/NIfTI.jl) loaded, a package extension writes
-images to NIfTI files and reads them back. [Conventions of Formats and Packages](@ref) shows how the
-affine matrix of NIfTI translates into a grid geometry.
+images to NIfTI files and reads them back. A file keeps the values, a grid in LPS or RAS (written in
+RAS) and an evenly spaced axis `time`; of a grid in another space, it keeps only the spacing.
+[Conventions of Formats and Packages](@ref) shows how the affine matrix of NIfTI translates into a
+grid geometry.
 
 ```@example nifti
 using Tomograms, NIfTI
@@ -14,7 +16,8 @@ path = joinpath(mktempdir(), "image.nii.gz")
 niwrite(path, img)
 
 back = Tomogram(niread(path))
-summary(back), isapprox(geometry(back), transform_geometry(g, transform_between(LPS(), RAS())))
+summary(back), Tomograms.dims(back).time == 0:2,
+isapprox(geometry(back), transform_geometry(g, transform_between(LPS(), RAS())))
 ```
 
 ```@docs

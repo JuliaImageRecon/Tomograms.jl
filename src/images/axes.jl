@@ -19,7 +19,7 @@ end
 An ordered axis with a coordinate for every index, such as the times of frames or the echo times.
 It is an `AbstractVector` of its coordinates. The coordinates should be sorted: selection by value
 assumes this and does not check it. `unit` is stored and returned by [`Tomograms.unit`](@ref);
-this package does not read it.
+this package reads it only for the time axis of NIfTI files.
 
 Any `AbstractVector` can describe a non-grid dimension; `NumericAxis` adds the unit.
 """
