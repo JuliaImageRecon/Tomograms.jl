@@ -55,11 +55,11 @@ resampling then run on the GPU.
 
 ## Installation
 
-Tomograms.jl is not registered. Install it from GitHub:
+Install Tomograms.jl with Julia's package manager:
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/JuliaImageRecon/Tomograms.jl")
+Pkg.add("Tomograms")
 ```
 
 ## Community standards
