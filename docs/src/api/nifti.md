@@ -20,6 +20,10 @@ summary(back), Tomograms.dims(back).time == 0:2,
 isapprox(geometry(back), transform_geometry(g, transform_between(LPS(), RAS())))
 ```
 
+Other dimensions, such as contrasts, follow the grid and `time` in the same file, so a time series
+of several contrasts has 5 dimensions. Not every viewer reads such a file (AFNI refuses it); for one
+file per contrast, call `niwrite` with `img[contrast=k]` for each `k`.
+
 ```@docs
 NIfTI.NIVolume(::AbstractTomogram)
 NIfTI.niwrite(::AbstractString, ::AbstractTomogram)
