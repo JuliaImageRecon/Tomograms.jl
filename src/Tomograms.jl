@@ -9,10 +9,7 @@ module Tomograms
 
 using LinearAlgebra, StaticArrays
 using Adapt
-using KernelAbstractions
 import Interpolations
-
-const KA = KernelAbstractions
 
 export AbstractSpace, DefaultSpace, LPS, RAS
 export AbstractGeometry, GridGeometry, spacing, voxelsize, space, affine, index_to_world,

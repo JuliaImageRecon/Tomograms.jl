@@ -55,7 +55,7 @@ selectors like `Between`.
 - [Interpolations.jl](https://github.com/JuliaMath/Interpolations.jl): the B-spline interpolation
   behind [`BSplineResampler`](@ref).
 - [KernelAbstractions.jl](https://github.com/JuliaGPU/KernelAbstractions.jl): the kernels of
-  [`NearestResampler`](@ref) and [`LinearResampler`](@ref), for CPUs and GPUs.
+  [`NearestResampler`](@ref) and [`LinearResampler`](@ref) on GPUs.
 - [ImageTransformations.jl](https://github.com/JuliaImages/ImageTransformations.jl): warping images
   in index space, with
   [CoordinateTransformations.jl](https://github.com/JuliaGeometry/CoordinateTransformations.jl) for

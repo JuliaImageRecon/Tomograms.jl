@@ -8,6 +8,9 @@
     @test parent(out) == data
     @test geometry(out) === g && Tomograms.dims(out) === Tomograms.dims(img)
   end
+  # a grid of 0 index dimensions, as from g[1, 1, 1]: the values as they are
+  pt = Tomogram([1.0, 2.0, 3.0], g[1, 1, 1]; dims=(c=1:3,))
+  @test all(r -> parent(resample(r, pt, g[1, 1, 1])) == [1.0, 2.0, 3.0], (NearestResampler(), LinearResampler()))
   # a grid shifted by two voxels along x reads the input two voxels further; beyond the input: fill
   shifted = GridGeometry((5, 4, 3); spacing=(1.0, 2.0, 0.5), origin=(2.0, 0.0, 0.0), space=LPS())
   for r in (NearestResampler(), LinearResampler())
@@ -65,6 +68,11 @@ end
   out = resample(labels, fine)
   @test eltype(out) == UInt8
   @test Set(parent(out)) == Set(UInt8[1, 2])
+  # masks in a BitArray, as from `data .> 0.5`, resample like the same values in an Array{Bool}
+  mask = rand(Bool, 4, 4)
+  for r in (NearestResampler(), LinearResampler())
+    @test parent(resample(r, Tomogram(BitArray(mask), g), fine)) == parent(resample(r, Tomogram(mask, g), fine))
+  end
   @test Tomograms.default_resampler(Tomogram(rand(4, 4), g)) == LinearResampler()
   # B-splines need the data on the CPU in an Array
   @test Tomograms.supports(BSplineResampler(3), labels)

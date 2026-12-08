@@ -120,5 +120,8 @@ end
   JLArrays.allowscalar(false)
   r = resample(adapt(JLArray, img), bed, ts)
   @test parent(r) isa JLArray && Array(parent(r)) == parent(resample(img, bed, ts))
+  # with the frames first, resample! gets views of the output that are not JLArrays themselves
+  tfirst = permutedims(img, (4, 1, 2, 3))
+  @test Array(parent(resample(adapt(JLArray, tfirst), bed, ts))) == parent(resample(tfirst, bed, ts))
   JLArrays.allowscalar(true)
 end

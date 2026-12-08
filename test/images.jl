@@ -169,6 +169,12 @@ end
   # resampling runs on the device and gives the same values as on the CPU
   r = resample(d, fine)
   @test parent(r) isa JLArray && Array(parent(r)) == parent(resample(img, fine))
+  # also with one contrast before the grid, which the CPU samples without sharing voxels
+  @test Array(parent(resample(d[1:1, :, :, :, :], fine))) == parent(resample(img[1:1, :, :, :, :], fine))
+  # a grid of 5 index dimensions: the kernel also works with the 32 voxels around each position
+  img5 = Tomogram(rand(Float32, 3, 3, 3, 3, 3), GridGeometry((3, 3, 3, 3, 3)))
+  fine5 = GridGeometry((4, 3, 3, 4, 3); spacing=(0.7, 0.9, 0.8, 0.6, 0.85))
+  @test Array(parent(resample(adapt(JLArray, img5), fine5))) ≈ parent(resample(img5, fine5))
   JLArrays.allowscalar(true)
 end
 
