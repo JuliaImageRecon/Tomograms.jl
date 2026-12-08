@@ -84,6 +84,15 @@ and transforms. The algorithms that compute them, such as reconstruction, segmen
 registration, live in other packages. So do file readers and viewers. They exchange their results
 through these types.
 
+## Installation
+
+Install Tomograms.jl with Julia's package manager:
+
+```julia
+using Pkg
+Pkg.add("Tomograms")
+```
+
 ## Where to go next
 
 - [Getting Started](@ref) builds a grid and an image, selects parts of it and resamples it onto a
