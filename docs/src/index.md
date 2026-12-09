@@ -109,5 +109,5 @@ Pkg.add("Tomograms")
 - Explanation: [Domains, Grids and Spaces](@ref) and [Segments and Layers](@ref).
 - Reference: [Spaces and Grids](api/grids.md), [Transforms](api/transforms.md),
   [Images](api/images.md), [Resampling](api/resampling.md), [Segmentations](api/segmentations.md),
-  [ImageGeoms and ImagePhantoms](api/extensions.md),
+  [ImageGeoms and ImagePhantoms](api/extensions.md), [NIfTI Files](api/nifti.md),
   [Conventions of Formats and Packages](@ref) and [Related Packages](@ref).
