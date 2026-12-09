@@ -1,6 +1,6 @@
 name = "Tomograms"
 uuid = "a558cd07-c343-4fc3-8cfc-66b31d775242"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["Niklas Hackelberg <nHackel@users.noreply.github.com> and contributors"]
 
 [deps]
