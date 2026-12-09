@@ -87,7 +87,7 @@ end
   img = Tomogram(data, scanner; dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time=NumericAxis([0.0, 0.5, 1.0]; unit="s")))
   bed = GridGeometry((4, 4, 6); spacing=(1.0, 1.0, 2.0), center=(0, 0, 5.0), space=Bed())
   r = resample(NearestResampler(), img, bed, inv(ts); fillvalue=NaN)
-  @test r isa Tomogram && size(r) == (4, 4, 6, 3) && geometry(r) === bed && Tomograms.dims(r).time == [0.0, 0.5, 1.0]
+  @test r isa Tomogram && size(r) == (4, 4, 6, 3) && geometry(r) === bed && axis(r, :time) == [0.0, 0.5, 1.0]
   # frame k covers the bed slab at z = 2(k - 1), the voxel index k; the others get the fill value
   for k in 1:3
     @test all(==(k), parent(r)[:, :, k, k])
@@ -100,7 +100,7 @@ end
   @test stitched[1, 1, 1:3] == [1.0, 2.0, 3.0] && all(iszero, stitched[:, :, 4:6])
   # the default resampler, segmentations and the checks
   @test resample(img, bed, inv(ts); fillvalue=NaN) isa Tomogram
-  seg = Segmentation(Tomogram(UInt8.(data .== 2), scanner; dims=Tomograms.dims(img)), ["frame two"])
+  seg = Segmentation(Tomogram(UInt8.(data .== 2), scanner; dims=Tomograms.namedaxes(img)), ["frame two"])
   @test resample(seg, bed, inv(ts)) isa Segmentation
   @test_throws ArgumentError resample(img, bed, ts)                                     # wrong direction
   @test_throws DimensionMismatch resample(img, bed, TransformSeries([inv(shift(k)) for k in 0:1]))

@@ -26,7 +26,7 @@ summary(tracer)
 
 #-
 
-times = Tomograms.dims(tracer).time
+times = axis(tracer, :time)
 first(times), last(times), Tomograms.unit(times), meta(tracer)
 
 # `dims` and `unit` are public but not exported, so they are called with the module name.
@@ -77,7 +77,7 @@ times[12], geometry(late) === geometry(tracer)
 # times, because the result belongs to no single time:
 
 peak = maximum(tracer; dims=4)
-summary(peak), Tomograms.dims(peak).time
+summary(peak), axis(peak, :time)
 
 #-
 

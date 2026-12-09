@@ -1,7 +1,7 @@
 # # Segments and Layers
 #
 # This page explains how a [`Segmentation`](@ref) stores regions of a grid, and how indexing and
-# resampling treat it. [Grids, Spaces and Transforms](@ref) explains the grids themselves.
+# resampling treat it. [Domains, Grids and Spaces](@ref) explains the grids themselves.
 # [Measure a Tracer in Segmented Organs](@ref) and [Produce a Segmentation](@ref) show segmentations
 # in use.
 

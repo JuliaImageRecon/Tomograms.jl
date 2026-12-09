@@ -1,5 +1,5 @@
-# Selections that keep the geometry: integers drop a dimension, ranges and colons keep it.
-const SliceIndex = Union{Integer,AbstractRange{<:Integer},Colon}
+# Selections that keep the geometry: integers drop a dimension, ranges and colons keep it
+# (SliceIndex, in domains.jl).
 
 Base.getindex(img::Tomogram{T,N}, I::Vararg{SliceIndex,N}) where {T,N} = select(getindex, img, I)
 Base.view(img::Tomogram{T,N}, I::Vararg{SliceIndex,N}) where {T,N} = select(view, img, I)
@@ -11,7 +11,7 @@ function Base.getindex(img::Tomogram; kwargs...)
 end
 
 function named_indices(img, kwargs)
-  names = keys(dims(img))
+  names = dims(img)
   for k in keys(kwargs)
     k in names || throw(ArgumentError("the image has no dimension $k; its dimensions are $(join(names, ", "))"))
     kwargs[k] isa SliceIndex ||
@@ -36,7 +36,7 @@ selectvalue(img; contrast="tracer B", time=1.5)
 ```
 """
 function selectvalue(img::AbstractTomogram; kwargs...)
-  D = dims(img)
+  D = namedaxes(img)
   names = keys(D)
   for k in keys(kwargs)
     k in names || throw(ArgumentError("the image has no dimension $k; its dimensions are $(join(names, ", "))"))
@@ -50,12 +50,8 @@ end
 function select(f, img::Tomogram, I::Tuple)
   J = map((i, ax) -> i isa Colon ? ax : i, I, axes(img))
   data = f(img.data, J...)
-  M = kept_gridcount(img.dims, J)
-  M isa Val{0} && return data
-  sd = griddims(img)
-  keep = map(d -> !(J[d] isa Integer)::Bool, sd)
-  ranges = map(d -> torange(J[d])::StepRange{Int,Int}, sd)
-  Tomogram(data, subgrid(img.geom, ranges, keep, M), select_dims(img.dims, J, keep), img.meta)
+  d = select(img.domain, J)
+  d === nothing ? data : Tomogram(data, d, img.meta)
 end
 
 torange(i::Integer) = Int(i):1:Int(i)
@@ -77,11 +73,7 @@ end
 # the index of a kept grid axis among the kept ones, in the order of the original index axes
 renumber(a::GridAxis, keep::Tuple) = GridAxis(count(k -> keep[k], 1:a.index))
 
-function Base.permutedims(img::Tomogram, perm)
-  p = Tuple(perm)
-  newdims = NamedTuple{map(d -> keys(img.dims)[d], p)}(map(d -> img.dims[d], p))
-  Tomogram(permutedims(img.data, p), img.geom, newdims, img.meta)
-end
+Base.permutedims(img::Tomogram, perm) = Tomogram(permutedims(img.data, Tuple(perm)), permutedims(img.domain, perm), img.meta)
 
 function Base.reverse(img::Tomogram; dims=:)
   ds = dims isa Colon ? (1:ndims(img)) : dims

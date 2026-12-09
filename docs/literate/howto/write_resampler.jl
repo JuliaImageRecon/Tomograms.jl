@@ -3,7 +3,7 @@
 # [`resample`](@ref) takes the resampler as its first argument. A resampler is a type of its own, so
 # a package adds one by defining a type and a method for it, without changing Tomograms. This guide
 # writes a resampler for masks that keeps thin structures, which nearest-neighbor resampling can
-# lose on a coarser grid. [Grids, Spaces and Transforms](@ref) explains how resampling works.
+# lose on a coarser grid. [Domains, Grids and Spaces](@ref) explains how resampling works.
 
 using Tomograms, CairoMakie
 include(joinpath(pkgdir(Tomograms), "docs", "utils", "figures.jl")) #hide

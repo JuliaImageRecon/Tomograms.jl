@@ -1,9 +1,11 @@
-# # Grids, Spaces and Transforms
+# # Domains, Grids and Spaces
 #
-# This page explains grids, spaces, transforms, resampling and the dimensions of an image.
-# [Wrap a Reconstruction in a Tomogram](@ref) applies these conventions. [Define a Space](@ref) and
-# [Write a Resampler](@ref) show how to add spaces and resamplers. [Conventions of Formats and
-# Packages](@ref) compares the conventions with DICOM and NIfTI.
+# This page explains where the values of an image lie: the grid that places voxels in space, the
+# spaces and transforms that give positions their meaning, and the domain that adds the named
+# dimensions of an image to its grid. [Wrap a Reconstruction in a Tomogram](@ref) applies these
+# conventions. [Define a Space](@ref) and [Write a Resampler](@ref) show how to add spaces and
+# resamplers. [Conventions of Formats and Packages](@ref) compares the conventions with DICOM and
+# NIfTI.
 
 using Tomograms, CairoMakie
 include(joinpath(pkgdir(Tomograms), "docs", "utils", "figures.jl")) #hide
@@ -68,7 +70,7 @@ spacing(stack), voxelsize(stack), fov(stack)
 # * `x in g` accepts positions up to ``v / 2`` beyond the outermost voxel centers. It checks only
 #   this outer boundary, so positions in gaps between voxels count as inside.
 # * [`isapprox`](@ref Base.isapprox(::GridGeometry, ::GridGeometry)) compares voxel sizes;
-#   selections (next section) keep them, and [`transform_geometry`](@ref) multiplies them by the
+#   selections (see Selections below) keep them, and [`transform_geometry`](@ref) multiplies them by the
 #   length a transform gives each direction column.
 # * [`index_to_world`](@ref), [`world_to_index`](@ref), [`fov_center`](@ref) and
 #   [`axiscoords`](@ref) do not use it. Resamplers may (see Resampling below).
@@ -81,22 +83,6 @@ spacing(stack), voxelsize(stack), fov(stack)
 # * `fov` and `in` throw if a voxel size is 0, since they need the extent of the voxels.
 single = GridGeometry((64, 64, 1); spacing=(0.5, 0.5, 0.0), origin=(0.0, 0.0, 5.0))
 world_to_index(single, (1.0, 2.0, 8.0)), voxelsize(single)
-
-# ## Selections and slices
-#
-# Indexing a geometry like an array selects voxels and keeps their positions: a range moves the
-# origin to its first voxel and multiplies the spacing by the size of its step; a negative step (a
-# reversed range) flips the direction column. The voxel size stays: every second slice of a stack has
-# twice the spacing and the same thickness, so slices that touched before have gaps between them.
-#
-# An integer drops the dimension together with its spacing and voxel size, and the result stays in
-# the space of the full grid: a slice of a 3D volume is a 2D grid in a 3D space, whose direction is a
-# 3 × 2 matrix. A range such as `3:3` instead keeps the slice as a 3D grid of one voxel along that
-# axis, with its voxel size. The pixels of a slice keep their 3D positions, here in a rotated volume:
-
-volume = GridGeometry((8, 8, 4); spacing=(1.0, 1.0, 2.0), direction=[c -s 0; s c 0; 0 0 1])
-slice = volume[:, :, 3]
-size(Tomograms.direction(slice)), index_to_world(slice, (2, 5)) == index_to_world(volume, (2, 5, 3))
 
 # ## Spaces
 #
@@ -169,19 +155,149 @@ Tomograms.origin(ras), index_to_world(ras, (4, 1, 1)) == t(index_to_world(lps, (
 # every output voxel gets the value at its center, and a slice is read half a spacing to each side,
 # whatever its thickness. So they refuse input images with a spacing of 0.
 #
-# ## Dimensions
+# ## Domains
 #
-# An image describes every array dimension by name. A grid dimension is a [`GridAxis`](@ref)`(k)`:
-# index axis `k` of the geometry. It has no coordinates of its own, because the direction of the
-# geometry may mix the index axes; the name only labels the index axis. Every other dimension is a
-# vector of values: coordinates with a unit ([`NumericAxis`](@ref)), labels
-# ([`CategoricalAxis`](@ref)), or any `AbstractVector`. Grid dimensions may sit anywhere among the
-# others and in any order: MPI reconstructions have (contrast, x, y, z, time).
+# A grid places the voxels of an image in space, but an image may have further dimensions, such as
+# time, contrast, echo or coil. An image is an array of values together with a description of where
+# each value lies: at which position in space, at which time, for which contrast. The description
+# without the values is the domain of the image. A [`Tomogram`](@ref) is data on an
+# [`ImageDomain`](@ref), with metadata:
 #
-# Integers and ranges always select by index, also by name (`img[time=3]`); values are selected with
-# [`selectvalue`](@ref). An integer coordinate such as coil `3` is then never confused with the
-# third index. `permutedims` reorders the dimensions and keeps the geometry, since every grid
-# dimension names its index axis.
+# ```
+# Tomogram = data + domain + meta
+# ```
 #
-# Which array operations keep the grid, and which give a plain array, is listed under
+# An image domain is a [`GridGeometry`](@ref) with a named description of every dimension, in
+# memory order. MPI reconstructions, for example, have the dimensions (contrast, x, y, z, time):
+
+grid = GridGeometry((40, 40, 20); spacing=(1.0, 1.0, 2.0))
+d = ImageDomain(grid; dims=(contrast=CategoricalAxis(["tracer A", "tracer B"]),
+                         x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
+                         time=NumericAxis(0.0:0.5:4.5; unit="s")))
+
+# The domain knows its size without any data:
+
+size(d)
+
+# So a domain can be passed around, compared and checked before the data exists. A reconstruction
+# can state the domain of its result before it solves, and `similar` allocates an image on it, on
+# the CPU or on a GPU array type:
+
+img = similar(Array{Float32}, d)
+summary(img)
+
+# The checks of the description run once, when the domain is built: every index axis of the
+# geometry appears once, and every other dimension is described by a vector. An image on the domain
+# only checks that its data has the domain's size. [`Tomograms.domain`](@ref) gives the domain of an
+# image, and an image built on it shares it:
+
+Tomograms.domain(img) === d
+
+# ## Dimensions and axes
+#
+# A domain is a product of factors, one per dimension: a voxel of the image above is a pair of
+# contrast and voxel of the grid and time. Two words name the two sides of this product:
+#
+# * A **dimension** is a slot of the product, named and in memory order. [`dims`](@ref) gives the
+#   names.
+# * An **axis** is what fills a slot: the indices of the dimension and what they mean.
+#   [`axis`](@ref Tomograms.axis) gives the axis of one dimension, by name or by position.
+
+dims(d)
+
+#-
+
+axis(d, :time)
+
+# There are two kinds of axes.
+#
+# * A **grid axis**, [`GridAxis`](@ref)`(k)`, is index axis `k` of the geometry. It holds no
+#   coordinates of its own: the grid dimensions share one map from indices to positions, the
+#   geometry, and its direction may mix the index axes. A rotated grid has no x coordinate per
+#   index along its first dimension; only all grid indices together give a position. So a grid
+#   axis only says which index axis of the geometry it is.
+# * Every **other axis** is a vector with one value per index: coordinates with a unit
+#   ([`NumericAxis`](@ref)), labels ([`CategoricalAxis`](@ref)), or any `AbstractVector`. Its length
+#   is the size of the dimension.
+
+axis(d, :y), axis(d, 1)
+
+# Grid dimensions may sit anywhere among the others and in any order. The default domain of a
+# geometry has only the grid dimensions, named `x1, x2, ...`:
+
+dims(ImageDomain(grid))
+
+# `Base.axes` keeps its meaning from Julia's arrays, the index ranges of the dimensions, for domains
+# and images alike:
+
+axes(d)
+
+# ## Selections, permutations and reductions
+#
+# ### Selections of a grid
+#
+# Indexing a geometry like an array selects voxels and keeps their positions: a range moves the
+# origin to its first voxel and multiplies the spacing by the size of its step; a negative step (a
+# reversed range) flips the direction column. The voxel size stays: every second slice of a stack has
+# twice the spacing and the same thickness, so slices that touched before have gaps between them.
+#
+# An integer drops the dimension together with its spacing and voxel size, and the result stays in
+# the space of the full grid: a slice of a 3D volume is a 2D grid in a 3D space, whose direction is a
+# 3 × 2 matrix. A range such as `3:3` instead keeps the slice as a 3D grid of one voxel along that
+# axis, with its voxel size. The pixels of a slice keep their 3D positions, here in a rotated volume:
+
+volume = GridGeometry((8, 8, 4); spacing=(1.0, 1.0, 2.0), direction=[c -s 0; s c 0; 0 0 1])
+slice = volume[:, :, 3]
+size(Tomograms.direction(slice)), index_to_world(slice, (2, 5)) == index_to_world(volume, (2, 5, 3))
+
+# ### Selections of a domain
+#
+# What an operation does to an image's data, it does to the domain, so the domain of a result is
+# known from the domain of the input. Indexing with integers drops a dimension, indexing with ranges
+# keeps it on the selected part. On a grid dimension the geometry is selected as above: a range gives
+# a smaller grid, an integer a slice that keeps its position in space. Indexing by name works as for
+# images:
+
+d[z=10, time=1:5]
+
+# The domain of a selection is the selection of the domain:
+
+Tomograms.domain(img[z=10, time=1:5]) == d[z=10, time=1:5]
+
+# A domain keeps at least one grid dimension; a selection of a single voxel is a plain value of the
+# image, not an image. Integers and ranges always select by index; values are selected with
+# [`selectvalue`](@ref), so that an integer coordinate such as coil `3` is never confused with the
+# third index.
+#
+# ### Permutations and reductions
+#
+# `permutedims` reorders the dimensions and keeps the geometry, since every grid axis names its
+# index axis. `reverse` reverses the indices of a dimension, and on a grid dimension the geometry
+# with it:
+
+dims(permutedims(d, (5, 1, 2, 3, 4)))
+
+# A reduction such as `sum(img; dims=5)` keeps the dimension with length 1. A reduced grid dimension
+# becomes one voxel at the center of the grid, a reduced non-grid dimension gets the index `1:1`,
+# since the values it summarized no longer belong to it:
+
+axis(sum(img; dims=5), :time)
+
+# ## Broadcasting compares domains
+#
+# Images broadcast together if their domains agree: the same names, the same grid axes, and the
+# same lengths of the other dimensions, where a length of 1 broadcasts against any length. The
+# values of a non-grid axis may differ, so two echo series with different echo times can be
+# subtracted. Other names or other grid axes throw an `ArgumentError`, other lengths a
+# `DimensionMismatch`. The result has the domain of the first image.
+#
+# Which array operations keep the domain, and which give a plain array, is listed under
 # [Image operations](@ref).
+
+# ## Other domains
+#
+# [`Tomograms.AbstractDomain`](@ref) is the supertype of domains. An image domain describes data on
+# a grid in space; other packages define the domains of their own data, such as the measured data of
+# a scanner, whose dimensions are frequencies, coils or projection angles. With
+# [`Tomograms.domain`](@ref) as the common accessor, code that relates measured data to an image,
+# such as the operator of a reconstruction, can ask both for their domains.

@@ -2,7 +2,7 @@
 
 A grid geometry places voxels in a coordinate space: voxel `i` has its center at
 `origin + direction * (spacing .* (i .- 1))`; `voxelsize` gives the extent of each voxel, by default
-the spacing. The space names the coordinate system these positions are written in. [Grids, Spaces and Transforms](@ref) explains the conventions.
+the spacing. The space names the coordinate system these positions are written in. [Domains, Grids and Spaces](@ref) explains the conventions.
 
 ```@docs
 Tomograms

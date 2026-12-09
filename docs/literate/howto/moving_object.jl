@@ -3,7 +3,7 @@
 # Some scanners image only a slab of an object at a time, a few voxels thick. Moving the object
 # through the scanner then gives frames that show different slices of the object. This guide
 # resamples each frame to its position in the object and averages the frames into one volume.
-# [Grids, Spaces and Transforms](@ref) explains spaces and transforms.
+# [Domains, Grids and Spaces](@ref) explains spaces and transforms.
 
 using Tomograms, CairoMakie
 include(joinpath(pkgdir(Tomograms), "docs", "utils", "figures.jl")) #hide

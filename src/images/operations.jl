@@ -9,10 +9,7 @@ function Base.mapreduce(f, op, img::AbstractTomogram; dims=:, kw...)
   r = mapreduce(f, op, parent(img); dims, kw...)
   dims isa Colon && return r
   ds = dims isa Integer ? (Int(dims),) : Tuple(Int.(dims))
-  D = Tomograms.dims(img)
-  newdims = NamedTuple{keys(D)}(ntuple(d -> d in ds && !(D[d] isa GridAxis) ? Base.OneTo(1) : D[d], length(D)))
-  sd = griddims(img)
-  Tomogram(r, project(geometry(img), map(d -> d in ds, sd)), newdims, meta(img))
+  Tomogram(r, reduce_domain(domain(img), ds), meta(img))
 end
 
 # the grid with one voxel along the index axes `proj`, centered where the grid is centered

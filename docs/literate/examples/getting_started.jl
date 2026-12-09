@@ -1,7 +1,7 @@
 # # Getting Started
 #
 # This page builds a grid, puts an image on it, selects parts of the image and resamples it onto a
-# second, rotated grid. [Grids, Spaces and Transforms](@ref) explains the conventions behind it.
+# second, rotated grid. [Domains, Grids and Spaces](@ref) explains the conventions behind it.
 
 using Tomograms, CairoMakie, ImagePhantoms
 include(joinpath(pkgdir(Tomograms), "docs", "utils", "figures.jl")) #hide
@@ -45,7 +45,7 @@ img = phantom(g, objects);
 # Every dimension has a name; without names they are `x1, x2, ...`. The function that returns them,
 # `dims`, is not exported, since DimensionalData.jl exports one of the same name:
 
-keys(Tomograms.dims(img))
+dims(img)
 
 # Selections keep the geometry: every selected pixel keeps its position. This selects the right
 # half, with every second pixel along `x2`. The spacing along `x2` doubles:

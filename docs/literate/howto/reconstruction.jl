@@ -3,7 +3,7 @@
 # A reconstruction ends with an array. This guide wraps it in a [`Tomogram`](@ref). The image then
 # knows the positions of its voxels, the names of its dimensions and its metadata. The examples are
 # an oblique MRI volume with echoes and coils, and an MPI time series with contrasts.
-# [Grids, Spaces and Transforms](@ref) explains the conventions.
+# [Domains, Grids and Spaces](@ref) explains the conventions.
 
 using Tomograms
 

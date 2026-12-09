@@ -2,16 +2,18 @@
     AbstractTomogram{T,N}
 
 Supertype of arrays that know where their voxels are. An image implements the `AbstractArray`
-interface and the accessors `parent`, [`geometry`](@ref), [`Tomograms.dims`](@ref) and
-[`meta`](@ref); functions of this package use only these, never the fields of an image type.
+interface and the accessors `parent`, [`Tomograms.domain`](@ref) and [`meta`](@ref);
+[`geometry`](@ref), [`dims`](@ref) and [`axis`](@ref Tomograms.axis) follow from the domain.
+Functions of this package use only these, never the fields of an image type.
 """
 abstract type AbstractTomogram{T,N} <: AbstractArray{T,N} end
 
 """
+    Tomogram(data, domain::ImageDomain; meta=(;))
     Tomogram(data, geom; dims=(x1=GridAxis(1), ..., dim_d=Base.OneTo(n), ...), meta=(;))
 
-A tomographic image: an array `data` whose grid dimensions lie on the geometry `geom`, with a named
-description of every dimension.
+A tomographic image: an array `data` on an [`ImageDomain`](@ref), the grid geometry `geom` with a
+named description of every dimension. The second form builds the domain from `geom` and `dims`.
 
 * `dims`: a `NamedTuple` with one entry per dimension of `data`, in order. A [`GridAxis`](@ref)`(k)`
   marks index axis `k` of the geometry; every grid axis appears once. Any other dimension is
@@ -34,7 +36,8 @@ Other indices, such as vectors and logical masks, give a plain array. `map` and 
 several images need them in one space and on the same grid; `map` also needs all arguments of the
 same size. `parent(img)` is the array, on whatever device it lives.
 
-Throws an `ArgumentError` or a `DimensionMismatch` if `dims` does not fit the data and the geometry.
+Throws an `ArgumentError` or a `DimensionMismatch` if `dims` does not fit the data and the geometry,
+and a `DimensionMismatch` if the data does not have the size of the domain.
 
 # Example
 ```julia
@@ -47,38 +50,37 @@ img[contrast=2, time=51]                    # by index: a 40x40x20 Tomogram on g
 selectvalue(img; contrast="tracer B", time=1.0)   # the same, by value
 ```
 """
-struct Tomogram{T,N,A<:AbstractArray{T,N},G<:AbstractGeometry,D<:NamedTuple,M} <: AbstractTomogram{T,N}
+struct Tomogram{T,N,A<:AbstractArray{T,N},Dm<:ImageDomain,M} <: AbstractTomogram{T,N}
   data::A
-  geom::G
-  dims::D
+  domain::Dm
   meta::M
+  function Tomogram(data::A, domain::Dm, meta::M) where {T,N,A<:AbstractArray{T,N},Dm<:ImageDomain,M}
+    checksize(data, domain)
+    new{T,N,A,Dm,M}(data, domain, meta)
+  end
 end
 
+Tomogram(data::AbstractArray, domain::ImageDomain; meta=NamedTuple()) = Tomogram(data, domain, meta)
+
 function Tomogram(data::AbstractArray, geom::AbstractGeometry;
-                   dims::NamedTuple=default_dims(Val(ndims(geom)), ndims(data)),
-                      meta=NamedTuple())
-  N, Ns = ndims(data), ndims(geom)
+                  dims::NamedTuple=default_dims(Val(ndims(geom)), ndims(data)), meta=NamedTuple())
+  N = ndims(data)
   length(dims) == N || throw(ArgumentError("dims needs one entry per dimension of the data ($N), got $(length(dims))"))
   # fill the default index vectors of non-grid dimensions
   dims = NamedTuple{keys(dims)}(map((a, n) -> a === nothing ? Base.OneTo(n) : a, Tuple(dims), size(data)))
-  grid = [d for d in 1:N if dims[d] isa GridAxis]
-  sort([dims[d].index for d in grid]) == 1:Ns ||
-    throw(ArgumentError("every index axis 1 to $Ns of the geometry needs exactly one GridAxis in dims, got " *
-                        "$(Tuple(dims[d].index for d in grid))"))
-  for d in 1:N
-    name, a = keys(dims)[d], dims[d]
-    if a isa GridAxis
-      size(data, d) == size(geom, a.index) ||
-        throw(DimensionMismatch("dimension $d ($name) of the data has size $(size(data, d)), index axis " *
-                                "$(a.index) of the geometry $(size(geom, a.index))"))
-    elseif a isa AbstractVector
-      length(a) == size(data, d) ||
-        throw(DimensionMismatch("axis $name has length $(length(a)), dimension $d of the data $(size(data, d))"))
-    else
-      throw(ArgumentError("axis $name must be a GridAxis or an AbstractVector, got $(typeof(a))"))
-    end
+  Tomogram(data, ImageDomain(geom; dims), meta)
+end
+
+function checksize(data::AbstractArray, domain::ImageDomain)
+  ndims(data) == ndims(domain) ||
+    throw(DimensionMismatch("the data has $(ndims(data)) dimensions, the domain $(ndims(domain))"))
+  for (d, (name, a)) in enumerate(pairs(namedaxes(domain)))
+    n = size(domain, d)
+    size(data, d) == n && continue
+    what = a isa GridAxis ? "index axis $(a.index) of the geometry" : "axis $name"
+    throw(DimensionMismatch("dimension $d ($name) of the data has size $(size(data, d)), $what $n"))
   end
-  Tomogram(data, geom, dims, meta)
+  nothing
 end
 
 Base.parent(img::Tomogram) = img.data
@@ -88,16 +90,35 @@ Base.parent(img::Tomogram) = img.data
 
 The geometry of the grid dimensions of `img`.
 """
-geometry(img::Tomogram) = img.geom
+geometry(img::AbstractTomogram) = geometry(domain(img))
 
 """
-    dims(img)
+    dims(x)
 
-The description of every dimension of `img`, in order, as a `NamedTuple`: a [`GridAxis`](@ref) for
-the grid dimensions and a vector of values for the others. Public, not exported: DimensionalData.jl
-exports a function of the same name.
+The names of the dimensions of an image or a domain, in memory order, as a tuple of `Symbol`s.
 """
-dims(img::Tomogram) = img.dims
+dims(x::AbstractTomogram) = dims(domain(x))
+namedaxes(x::AbstractTomogram) = namedaxes(domain(x))
+
+"""
+    axis(x, name::Symbol)
+    axis(x, d::Integer)
+
+The axis of the dimension `name`, or of dimension `d`, of an image or a domain: a
+[`GridAxis`](@ref) for a grid dimension, the vector of values (a [`NumericAxis`](@ref), a
+[`CategoricalAxis`](@ref) or any `AbstractVector`) for the others. Throws an `ArgumentError` if
+there is no such dimension.
+"""
+function axis(x::Union{AbstractTomogram,ImageDomain}, name::Symbol)
+  A = namedaxes(x)
+  haskey(A, name) || throw(ArgumentError("no dimension $name; the dimensions are $(join(keys(A), ", "))"))
+  A[name]
+end
+function axis(x::Union{AbstractTomogram,ImageDomain}, d::Integer)
+  1 <= d <= ndims(x) || throw(ArgumentError("no dimension $d; there are $(ndims(x))"))
+  namedaxes(x)[d]
+end
+
 
 """
     meta(img)
@@ -106,13 +127,23 @@ The metadata of `img`.
 """
 meta(img::Tomogram) = img.meta
 
+domain(img::Tomogram) = img.domain
+
+"""
+    withmeta(img, meta)
+
+`img` with the metadata `meta` instead of its own, without copying the data.
+"""
+withmeta(img::Tomogram, meta) = Tomogram(img.data, img.domain, meta)
+
+
 """
     griddims(img)
 
 The array dimensions of the index axes `1, 2, ...` of the geometry of `img`: `griddims(img)[k]`
 is the dimension marked `GridAxis(k)`.
 """
-griddims(img::AbstractTomogram) = ntuple(k -> griddim(Tuple(dims(img)), k), Val(ndims(geometry(img))))
+griddims(x::Union{AbstractTomogram,ImageDomain}) = ntuple(k -> griddim(Tuple(namedaxes(x)), k), Val(ndims(geometry(x))))
 
 function griddim(D::Tuple, k)
   for d in eachindex(D)
@@ -125,7 +156,7 @@ end
 space(img::AbstractTomogram) = space(geometry(img))
 
 # the same image description around other data of the same shape
-rewrap(img::Tomogram, data) = Tomogram(data, img.geom, img.dims, img.meta)
+rewrap(img::Tomogram, data) = Tomogram(data, img.domain, img.meta)
 
 Base.size(img::Tomogram) = size(img.data)
 Base.IndexStyle(::Type{<:Tomogram{T,N,A}}) where {T,N,A} = IndexStyle(A)
@@ -155,11 +186,17 @@ with a size gives an array like the data of `img`, since the size alone does not
 function Base.similar(img::AbstractTomogram, ::Type{S}, grid::GridGeometry) where {S}
   ndims(grid) == ndims(geometry(img)) ||
     throw(ArgumentError("the grid has $(ndims(grid)) index dimensions, the geometry of the image $(ndims(geometry(img)))"))
-  data = parent(img)
-  sd = griddims(img)
-  outsize = ntuple(d -> (k = findfirst(==(d), sd); k === nothing ? size(data, d) : size(grid, k)), ndims(data))
-  Tomogram(similar(data, S, outsize), grid, dims(img), meta(img))
+  d = ImageDomain(grid, namedaxes(img), Unchecked())
+  Tomogram(similar(parent(img), S, size(d)), d, meta(img))
 end
+
+"""
+    similar(ArrayType, domain::ImageDomain)
+
+An uninitialized [`Tomogram`](@ref) on `domain`, with data of the array type `ArrayType` (such as
+`Array{Float32}` or a GPU array type) and no metadata.
+"""
+Base.similar(::Type{A}, d::ImageDomain) where {A<:AbstractArray} = Tomogram(similar(A, size(d)), d, NamedTuple())
 Base.copy(img::Tomogram) = rewrap(img, copy(img.data))
 
 # map is elementwise, so every value stays at its voxel; with several arguments it is broadcasting
@@ -177,5 +214,5 @@ Adapt.adapt_structure(to, img::Tomogram) = rewrap(img, adapt(to, img.data))
 
 function Base.summary(io::IO, img::Tomogram)
   print(io, Base.dims2string(size(img)), " Tomogram{", eltype(img), "} in ", spacename(space(img)),
-        " with dims ", join(keys(img.dims), ", "))
+        " with dims ", join(dims(img), ", "))
 end

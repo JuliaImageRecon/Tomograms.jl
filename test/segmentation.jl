@@ -15,7 +15,7 @@ end
   @test [s.name for s in segments(seg)] == ["a", "b"] && all(s -> s.layer == 1, segments(seg))
   @test [s.value for s in segments(seg)] == [1, 2]
   @test Tomograms.labels(seg) === labels && parent(seg) === parent(labels)
-  @test geometry(seg) === geometry(labels) && Tomograms.dims(seg) === Tomograms.dims(labels)
+  @test geometry(seg) === geometry(labels) && Tomograms.namedaxes(seg) === Tomograms.namedaxes(labels)
   @test seg == parent(labels) && seg[2, 1] == 0x02
   # labels outside 0:length(names)
   @test_throws ArgumentError Segmentation(labels, ["a"])
@@ -52,7 +52,7 @@ end
   @test size(seg) == (4, 4) && [s.value for s in segments(seg)] == [1, 2]
   # an overlapping segment opens a layer, appended as a LayerAxis named layer
   seg = addsegment(seg, hotspot; name="hotspot")
-  @test size(seg) == (4, 4, 2) && Tomograms.dims(seg).layer isa LayerAxis
+  @test size(seg) == (4, 4, 2) && axis(seg, :layer) isa LayerAxis
   @test (segments(seg)[3].layer, segments(seg)[3].value) == (2, 1) && segments(seg)[1].meta == (color=:red,)
   for (name, m) in (("vessel", vessel), ("corner", corner), ("hotspot", hotspot))
     s = segment(seg, name)
@@ -105,12 +105,12 @@ end
                      ["cell"])
   s = segment(seg, "cell")
   @test size(s) == (4, 4, 3) && count(parent(s)) == 2 && !any(parent(s)[:, :, 3])
-  @test Tomograms.dims(s).time == [0.0, 0.5, 1.0]
+  @test axis(s, :time) == [0.0, 0.5, 1.0]
   @test parent(segment(selectvalue(seg; time=0.5), "cell"))[2, 3]
   # a mask over time adds a layer behind the time dimension
   m = falses(4, 4, 3); m[2, 2, :] .= true
   seg2 = addsegment(seg, m; name="track")
-  @test size(seg2) == (4, 4, 3, 2) && keys(Tomograms.dims(seg2)) == (:x, :y, :time, :layer)
+  @test size(seg2) == (4, 4, 3, 2) && dims(seg2) == (:x, :y, :time, :layer)
   @test parent(segment(seg2, "track")) == m && parent(segment(seg2, "cell")) == parent(s)
   # a further layer with the layer dimension not last
   p = permutedims(seg2, (4, 1, 2, 3))

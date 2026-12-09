@@ -164,7 +164,7 @@ end
 # A varying transform: every entry of its dimension of the image with its own transform.
 function resample(r::AbstractResampler, img::AbstractTomogram, target::GridGeometry, t::AbstractVaryingTransform;
                   fillvalue=zero(resample_eltype(r, eltype(img))))
-  D = dims(img)
+  D = namedaxes(img)
   name = seriesdim(t)
   d = findfirst(==(name), keys(D))
   (d === nothing || D[d] isa GridAxis) &&

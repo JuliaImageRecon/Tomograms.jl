@@ -7,7 +7,7 @@
   data = reshape(Float64.(1:60), 4, 3, 5)
   times = NumericAxis(0.0:0.5:2.0; unit="s")
   img = Tomogram(data, g; dims=(x=GridAxis(1), y=GridAxis(2), time=times), meta=(note="op",))
-  same(a, b) = a isa Tomogram && geometry(a) == geometry(b) && Tomograms.dims(a) == Tomograms.dims(b) &&
+  same(a, b) = a isa Tomogram && geometry(a) == geometry(b) && Tomograms.namedaxes(a) == Tomograms.namedaxes(b) &&
                meta(a) == meta(b)
 end
 
@@ -35,7 +35,7 @@ end
   # over a non-grid dimension: the grid stays, the dimension keeps size 1 with the plain index 1:1
   s = sum(img; dims=3)
   @test s isa Tomogram && size(s) == (4, 3, 1) && geometry(s) == g && parent(s) == sum(data; dims=3)
-  @test Tomograms.dims(s).time == Base.OneTo(1) && meta(s) == meta(img)
+  @test axis(s, :time) == Base.OneTo(1) && meta(s) == meta(img)
   for f in (prod, maximum, minimum, mean)
     r = f(img; dims=3)
     @test r isa Tomogram && geometry(r) == g && parent(r) ≈ f(data; dims=3)
@@ -47,7 +47,7 @@ end
   @test size(p) == (1, 3, 5) && parent(p) == maximum(data; dims=1)
   pg = geometry(p)
   @test spacing(pg) == [4.0, 2.0] && voxelsize(pg) == [4.0, 2.0] && fov(pg) == fov(g)
-  @test fov_center(pg) ≈ fov_center(g) && Tomograms.dims(p).time == times
+  @test fov_center(pg) ≈ fov_center(g) && axis(p, :time) == times
   # several dimensions, as a tuple or a vector; the whole array gives a number
   mip = maximum(img; dims=(1, 2))
   @test size(geometry(mip)) == (1, 1) && fov(geometry(mip)) == fov(g) && maximum(img; dims=[1, 2]) == mip

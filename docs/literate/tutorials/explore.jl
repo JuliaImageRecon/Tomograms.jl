@@ -3,8 +3,8 @@
 # The tutorials follow one simulated mouse, imaged twice: an anatomical image, as from CT or MRI,
 # and a tracer image, as from SPECT, PET or MPI. This tutorial explores the anatomical image, which
 # shows the body, the aorta, the kidneys, the liver and the bladder. It finds voxels by position,
-# draws slices in millimeters, measures the bladder and follows the tilted aorta. [Grids, Spaces and
-# Transforms](@ref) explains the conventions.
+# draws slices in millimeters, measures the bladder and follows the tilted aorta. [Domains, Grids and
+# Spaces](@ref) explains the conventions.
 
 using Tomograms, CairoMakie, LinearAlgebra
 include(joinpath(pkgdir(Tomograms), "docs", "utils", "figures.jl")) #hide

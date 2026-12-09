@@ -44,7 +44,7 @@ nothing #hide
 # The labels 1 to 5 are the organs. The body and the space around it are not segments, so their
 # labels become 0. The labels on the anatomical grid, with names, make the segmentation:
 
-labels = Tomogram(UInt8.(ifelse.(regions .> 5, 0, regions)), g; dims=Tomograms.dims(anat))
+labels = Tomogram(UInt8.(ifelse.(regions .> 5, 0, regions)), Tomograms.domain(anat))
 seg = Segmentation(labels, [first(c) for c in centers])
 segments(seg)
 
@@ -100,7 +100,7 @@ summary(on_tracer)
 # The masks of the organs select voxels of every tracer frame, since they lie on the same grid. The
 # mean concentration in an organ, frame by frame:
 
-times = Tomograms.dims(tracer).time
+times = axis(tracer, :time)
 mean_over(img, mask) = [sum(parent(img[time=k])[mask]) / count(mask) for k in 1:length(times)]
 curves = [name => mean_over(tracer, parent(segment(on_tracer, name))) for (name, _) in centers]
 [name => round(maximum(c); digits=3) for (name, c) in curves]

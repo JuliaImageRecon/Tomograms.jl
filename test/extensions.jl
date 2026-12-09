@@ -5,7 +5,7 @@
   g = GridGeometry(ig; space=LPS())
   @test space(g) == LPS()
   for (i, j, k) in ((1, 1, 1), (16, 12, 5), (3, 7, 2))
-    @test index_to_world(g, (i, j, k)) == [axis(ig, 1)[i], axis(ig, 2)[j], axis(ig, 3)[k]]
+    @test index_to_world(g, (i, j, k)) == [ImageGeoms.axis(ig, 1)[i], ImageGeoms.axis(ig, 2)[j], ImageGeoms.axis(ig, 3)[k]]
   end
   # the negative spacing is a flipped direction column, the spacing stays positive
   @test spacing(g) == [0.5, 0.25, 2.0]
@@ -33,7 +33,7 @@ end
     ig = ImageGeom((8, 6), T.((0.5, -0.25)), (0.5, -1.0))
     g = GridGeometry(ig)
     @test eltype(g) == T
-    @test index_to_world(g, (8, 6)) ≈ [axis(ig, 1)[8], axis(ig, 2)[6]] rtol = 4eps(T)
+    @test index_to_world(g, (8, 6)) ≈ [ImageGeoms.axis(ig, 1)[8], ImageGeoms.axis(ig, 2)[6]] rtol = 4eps(T)
   end
 end
 

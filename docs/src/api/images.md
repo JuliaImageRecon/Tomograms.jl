@@ -7,11 +7,28 @@ every dimension.
 AbstractTomogram
 Tomogram
 geometry
-Tomograms.dims
+dims
+Tomograms.axis
 Tomograms.griddims
 meta
+withmeta
 selectvalue
 Base.similar(::AbstractTomogram, ::Type, ::GridGeometry)
+```
+
+## Domains
+
+A domain describes where the values of an array lie, without the values: the domain of an image is
+its grid geometry with the named description of every dimension, and it knows its size. A
+`Tomogram` is data on an image domain. Indexing, `permutedims` and `reverse` act on a domain as on
+an image. [Domains, Grids and Spaces](@ref) explains them.
+
+```@docs
+Tomograms.AbstractDomain
+ImageDomain
+Tomograms.domain
+Base.similar(::Type{<:AbstractArray}, ::ImageDomain)
+Base.isapprox(::ImageDomain, ::ImageDomain)
 ```
 
 ## Axes
@@ -39,6 +56,7 @@ then has the dimensions and the metadata of the input.
 | `permutedims`, `reverse`, `rotl90`, `rotr90`, `rot180` | image whose voxels keep their positions |
 | `sum`, `prod`, `maximum`, `minimum`, `extrema`, `any`, `all`, `mean` with `dims` | image; a reduced non-grid dimension keeps size 1 with the index `1:1`, a reduced grid dimension becomes one voxel at the center of the grid, as large as the grid along that axis |
 | `similar(img, T, grid)` | uninitialized image on `grid` |
+| `withmeta(img, meta)` | image with the same data and domain, other metadata |
 | indexing with vectors or masks, `reshape`, `vec`, `repeat`, `cat`, `stack`, `circshift`, `sort`, `diff`, `similar(img, T, dims)` | plain array, as for `parent(img)` |
 | `reverse!`, `sort!`, `circshift!` | `ArgumentError`: they would move values while the geometry stays |
 

@@ -71,8 +71,8 @@ time; a segment is the same object in every frame and may be empty in some.
 * `geom`: an empty segmentation, all labels 0 and no segments, on the grid `geom`, with labels of
   type `eltype` in an `Array`.
 
-A segmentation is an image of its labels: [`geometry`](@ref), [`Tomograms.dims`](@ref),
-[`meta`](@ref) and `parent` are those of `labels`.
+A segmentation is an image of its labels: [`geometry`](@ref), [`dims`](@ref),
+[`axis`](@ref Tomograms.axis), [`meta`](@ref) and `parent` are those of `labels`.
 
 * Indexing with integers, ranges and colons, also by name, gives a segmentation with the segments
   of the selected layers. `dropdims`, `permutedims`, `reverse` and the `rot*` functions keep the
@@ -109,7 +109,7 @@ struct Segmentation{T<:Integer,N,I<:AbstractTomogram{T,N}} <: AbstractSegmentati
 end
 
 function Segmentation(labels::AbstractTomogram{<:Integer}, names::AbstractVector{<:AbstractString})
-  isnothing(layerdim(dims(labels))) ||
+  isnothing(layerdim(namedaxes(labels))) ||
     throw(ArgumentError("labels with layers need the segments with their layers; give a vector of Segments"))
   lo, hi = isempty(labels) ? (0, 0) : extrema(parent(labels))
   (lo >= 0 && hi <= length(names)) ||
@@ -121,7 +121,7 @@ Segmentation(geom::AbstractGeometry; eltype::Type{<:Integer}=UInt8) =
   Segmentation(Tomogram(zeros(eltype, size(geom)), geom), Segment[])
 
 function checksegments(image::AbstractTomogram{T}, segments) where {T}
-  D = dims(image)
+  D = namedaxes(image)
   count(a -> a isa LayerAxis, Tuple(D)) <= 1 ||
     throw(ArgumentError("a segmentation has at most one LayerAxis, got the dimensions $(keys(D))"))
   ld = layerdim(D)
@@ -151,8 +151,7 @@ end
 end
 
 Base.parent(seg::Segmentation) = parent(seg.image)
-geometry(seg::Segmentation) = geometry(seg.image)
-dims(seg::Segmentation) = dims(seg.image)
+domain(seg::Segmentation) = domain(seg.image)
 meta(seg::Segmentation) = meta(seg.image)
 
 """
@@ -185,12 +184,12 @@ comparison, on the device of the labels. Throws an `ArgumentError` if there is n
 """
 function segment(seg::Segmentation, name::AbstractString)
   s = findsegment(seg, name)
-  layer = isnothing(layerdim(dims(seg))) ? seg.image : seg.image[layerindices(dims(seg), s.layer)...]
+  layer = isnothing(layerdim(namedaxes(seg))) ? seg.image : seg.image[layerindices(namedaxes(seg), s.layer)...]
   # into an array like the labels (on the CPU an Array{Bool}, not a BitArray, which has no kernel backend)
   data = parent(layer)
   mask = similar(data, Bool)
   mask .= data .== s.value
-  Tomogram(mask, geometry(layer), dims(layer), meta(layer))
+  Tomogram(mask, domain(layer); meta=meta(layer))
 end
 
 Base.size(seg::Segmentation) = size(seg.image)
@@ -210,7 +209,7 @@ end
 function selectsegments(f, seg::Segmentation, I::Tuple)
   img = f(seg.image, I...)
   img isa AbstractTomogram || return img
-  ld = layerdim(dims(seg))
+  ld = layerdim(namedaxes(seg))
   isnothing(ld) && return Segmentation(img, seg.segments)
   Segmentation(img, layersegments(seg.segments, I[ld], size(seg, ld)))
 end
@@ -222,7 +221,7 @@ layersegments(s, r::AbstractRange{<:Integer}, n) =
 
 # other labels with the description of seg (meta under another name: addsegment has a keyword meta)
 metaof(seg) = meta(seg)
-relabel(seg, data) = Tomogram(data, geometry(seg), dims(seg), metaof(seg))
+relabel(seg, data) = Tomogram(data, domain(seg); meta=metaof(seg))
 
 function Base.reverse(seg::Segmentation; dims=:)
   ds = dims isa Colon ? (1:ndims(seg)) : dims
@@ -259,7 +258,7 @@ Adapt.adapt_structure(to, seg::Segmentation) = Segmentation(adapt(to, seg.image)
 function Base.summary(io::IO, seg::Segmentation)
   n = length(seg.segments)
   print(io, Base.dims2string(size(seg)), " Segmentation{", eltype(seg), "} with ", n, n == 1 ? " segment" : " segments",
-        " in ", spacename(space(seg)), " with dims ", join(keys(dims(seg)), ", "))
+        " in ", spacename(space(seg)), " with dims ", join(dims(seg), ", "))
 end
 
 """
@@ -287,7 +286,7 @@ function addsegment(seg::Segmentation{T}, mask::AbstractArray{Bool}; name::Abstr
   checkmask(seg, mask)
   m = mask isa AbstractTomogram ? parent(mask) : mask
   data = copy(parent(seg))
-  ld = layerdim(dims(seg))
+  ld = layerdim(namedaxes(seg))
   nlayers = isnothing(ld) ? 1 : size(seg, ld)
   for l in 1:nlayers
     layer = isnothing(ld) ? data : selectdim(data, ld, l)
@@ -299,23 +298,23 @@ function addsegment(seg::Segmentation{T}, mask::AbstractArray{Bool}; name::Abstr
   end
   # a new layer, with the value 1
   if isnothing(ld)
-    :layer in keys(dims(seg)) &&
+    :layer in dims(seg) &&
       throw(ArgumentError("a new layer needs a dimension named layer, which the segmentation uses for another axis"))
     newdata = similar(data, (size(data)..., 2))
     selectdim(newdata, ndims(data) + 1, 1) .= data
     selectdim(newdata, ndims(data) + 1, 2) .= T.(m)
-    image = Tomogram(newdata, geometry(seg), merge(dims(seg), (layer=LayerAxis(2),)), metaof(seg))
+    image = Tomogram(newdata, geometry(seg); dims=merge(namedaxes(seg), (layer=LayerAxis(2),)), meta=metaof(seg))
   else
     newdata = cat(data, reshape(T.(m), ntuple(d -> d == ld ? 1 : size(data, d), ndims(data))); dims=ld)
-    D = dims(seg)
+    D = namedaxes(seg)
     newdims = NamedTuple{keys(D)}(ntuple(d -> d == ld ? LayerAxis(nlayers + 1) : D[d], length(D)))
-    image = Tomogram(newdata, geometry(seg), newdims, metaof(seg))
+    image = Tomogram(newdata, geometry(seg); dims=newdims, meta=metaof(seg))
   end
   Segmentation(image, [seg.segments; Segment(String(name), nlayers + 1, 1, meta)])
 end
 
 function checkmask(seg, mask)
-  ld = layerdim(dims(seg))
+  ld = layerdim(namedaxes(seg))
   want = isnothing(ld) ? size(seg) : Tuple(size(seg, d) for d in 1:ndims(seg) if d != ld)
   size(mask) == want ||
     throw(DimensionMismatch("the mask has size $(size(mask)); the segmentation without its layers $want"))
@@ -337,7 +336,7 @@ no such segment.
 function removesegment(seg::Segmentation{T}, name::AbstractString) where {T}
   s = findsegment(seg, name)
   data = copy(parent(seg))
-  ld = layerdim(dims(seg))
+  ld = layerdim(namedaxes(seg))
   layer = isnothing(ld) ? data : selectdim(data, ld, s.layer)
   layer .= ifelse.(layer .== s.value, zero(T), layer)
   Segmentation(relabel(seg, data), filter(x -> x.name != name, seg.segments))

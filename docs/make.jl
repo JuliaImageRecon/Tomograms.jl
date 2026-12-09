@@ -46,7 +46,7 @@ makedocs(;
       "Place the Frames of a Moving Object" => "generated/howto/moving_object.md",
     ],
     "Explanation" => [
-      "Grids, Spaces and Transforms" => "generated/explanation/conventions.md",
+      "Domains, Grids and Spaces" => "generated/explanation/conventions.md",
       "Segments and Layers" => "generated/explanation/segmentations.md",
     ],
     "Reference" => [

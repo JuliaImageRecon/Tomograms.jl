@@ -5,7 +5,7 @@
 # error of measured data is missing, and the reconstruction looks better than it would on measured
 # data. This is called the inverse crime. This guide simulates the data on a finer grid than the
 # reconstruction grid. It compares the reconstruction with the truth averaged over each
-# reconstruction pixel. [Grids, Spaces and Transforms](@ref) explains the grids.
+# reconstruction pixel. [Domains, Grids and Spaces](@ref) explains the grids.
 
 using Tomograms, ImagePhantoms, LinearAlgebra, CairoMakie
 include(joinpath(pkgdir(Tomograms), "docs", "utils", "figures.jl")) #hide

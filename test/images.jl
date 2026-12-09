@@ -36,10 +36,10 @@ end
   @test parent(img) === data
   @test geometry(img) === g
   @test Tomograms.griddims(img) == (2, 3, 4)
-  @test keys(Tomograms.dims(img)) == (:contrast, :x, :y, :z, :time)
+  @test dims(img) == (:contrast, :x, :y, :z, :time)
   @test space(img) == LPS()
   # without dims: the grid axes x1, x2, ... first, then index vectors
-  d = Tomograms.dims(Tomogram(rand(4, 3, 2, 7), g))
+  d = Tomograms.namedaxes(Tomogram(rand(4, 3, 2, 7), g))
   @test keys(d) == (:x1, :x2, :x3, :dim_4) && d.x2 == GridAxis(2) && d.dim_4 == 1:7
   # sizes of data, geometry and axes must agree, and every index axis needs one GridAxis
   @test_throws DimensionMismatch Tomogram(data, g; dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
@@ -56,11 +56,11 @@ end
   @test parent(s) == data[:, 2:4, :, 2, 1:2:5]
   @test Tomograms.griddims(s) == (2, 3)
   @test index_to_world(geometry(s), (1, 1)) == index_to_world(g, (2, 1, 2))
-  @test Tomograms.dims(s).time == [0.0, 0.5, 1.0]
+  @test axis(s, :time) == [0.0, 0.5, 1.0]
   # an integer drops the dimension; a dropped grid axis renumbers the remaining ones
   v = view(img, 1, :, 2, :, 3)
-  @test v isa Tomogram && keys(Tomograms.dims(v)) == (:x, :z)
-  @test Tomograms.dims(v).z == GridAxis(2) && parent(v) == data[1, :, 2, :, 3]
+  @test v isa Tomogram && dims(v) == (:x, :z)
+  @test axis(v, :z) == GridAxis(2) && parent(v) == data[1, :, 2, :, 3]
   # by name, integers and ranges are indices
   @test parent(img[contrast=2, time=3]) == data[2, :, :, :, 3]
   @test parent(img[x=2:3]) == data[:, 2:3, :, :, :]
@@ -82,7 +82,7 @@ end
   p = permutedims(img, (5, 4, 3, 2, 1))
   @test parent(p) == permutedims(data, (5, 4, 3, 2, 1))
   @test geometry(p) === g && Tomograms.griddims(p) == (4, 3, 2)
-  @test keys(Tomograms.dims(p)) == (:time, :z, :y, :x, :contrast)
+  @test dims(p) == (:time, :z, :y, :x, :contrast)
   # reversing a grid dimension keeps every voxel at its position: the geometry flips with it
   r = reverse(img; dims=2)
   @test parent(r) == reverse(data; dims=2)
@@ -90,12 +90,12 @@ end
     @test index_to_world(geometry(r), (i, 1, 1)) == index_to_world(g, (5 - i, 1, 1))
   end
   # reversing a value axis reverses its values
-  @test Tomograms.dims(reverse(img; dims=5)).time == [1.0, 0.75, 0.5, 0.25, 0.0]
+  @test axis(reverse(img; dims=5), :time) == [1.0, 0.75, 0.5, 0.25, 0.0]
 end
 
 @testitem "Tomogram: broadcasting and similar" tags = [:images] setup = [MPIImage] begin
   b = 2 .* img .+ 1
-  @test b isa Tomogram && geometry(b) === g && Tomograms.dims(b) === Tomograms.dims(img) && meta(b) === meta(img)
+  @test b isa Tomogram && geometry(b) === g && Tomograms.namedaxes(b) === Tomograms.namedaxes(img) && meta(b) === meta(img)
   @test parent(b) == 2 .* data .+ 1
   c = similar(img)
   c .= img .^ 2
@@ -106,7 +106,7 @@ end
 @testitem "Tomogram: similar" tags = [:images] setup = [MPIImage] begin
   # without a size: an image on the same grid, with the dimensions and metadata
   for c in (similar(img), similar(img, Float64))
-    @test c isa Tomogram && geometry(c) === g && Tomograms.dims(c) === Tomograms.dims(img) && meta(c) === meta(img)
+    @test c isa Tomogram && geometry(c) === g && Tomograms.namedaxes(c) === Tomograms.namedaxes(img) && meta(c) === meta(img)
   end
   @test eltype(similar(img, Float64)) == Float64 && size(similar(img)) == size(img)
   # with a size: a plain array like the data, also for the size of the image
@@ -120,7 +120,7 @@ end
   fine = GridGeometry((8, 6, 4); spacing=(0.25, 0.5, 1.0), origin=(0.875, 1.75, 2.5), space=LPS())
   f = similar(img, Float64, fine)
   @test f isa Tomogram{Float64,5} && size(f) == (2, 8, 6, 4, 5) && geometry(f) === fine
-  @test Tomograms.dims(f) === Tomograms.dims(img) && meta(f) === meta(img)
+  @test Tomograms.namedaxes(f) === Tomograms.namedaxes(img) && meta(f) === meta(img)
   @test_throws ArgumentError similar(img, Float64, GridGeometry((8, 6)))
   # permuted dimensions: each grid dimension gets the size of its index axis
   p = permutedims(img, (5, 4, 3, 2, 1))
@@ -135,13 +135,13 @@ end
 @testitem "Tomogram: map" tags = [:images] setup = [MPIImage] begin
   # map is elementwise: the result keeps grid, dimensions and metadata, like broadcasting
   m = map(x -> 2x, img)
-  @test m isa Tomogram && geometry(m) === g && Tomograms.dims(m) === Tomograms.dims(img) && meta(m) === meta(img)
+  @test m isa Tomogram && geometry(m) === g && Tomograms.namedaxes(m) === Tomograms.namedaxes(img) && meta(m) === meta(img)
   @test parent(m) == 2 .* data && m == (x -> 2x).(img)
   @inferred map(x -> 2x, img)
   # several arguments: images on the same grid, or arrays of the same size
   @test map(+, img, img) == parent(img) .* 2 && map(+, img, img) isa Tomogram
   @test map(+, img, data) isa Tomogram
-  other = Tomogram(data, GridGeometry((4, 3, 2); space=LPS()); dims=Tomograms.dims(img))
+  other = Tomogram(data, GridGeometry((4, 3, 2); space=LPS()); dims=Tomograms.namedaxes(img))
   @test_throws ArgumentError map(+, img, other)
   # no expansion of dimensions, unlike broadcasting
   @test_throws DimensionMismatch map(+, img, ones(Float32, 2))
@@ -154,7 +154,7 @@ end
   using JLArrays, Adapt
   # adapt moves the data and keeps geometry, dimensions and metadata
   d = adapt(JLArray, img)
-  @test parent(d) isa JLArray && geometry(d) === g && Tomograms.dims(d) === Tomograms.dims(img) && meta(d) === meta(img)
+  @test parent(d) isa JLArray && geometry(d) === g && Tomograms.namedaxes(d) === Tomograms.namedaxes(img) && meta(d) === meta(img)
   back = adapt(Array, d)
   @test parent(back) isa Array && back == img
   JLArrays.allowscalar(false)
@@ -187,7 +187,7 @@ end
 @testitem "Tomogram: construction and selections are inferred" tags = [:images] setup = [MPIImage] begin
   # the structure of a selection follows from the types of the indices, so the result type is known
   @inferred GridGeometry((4, 3, 2); spacing=(0.5, 1.0, 2.0), space=LPS())
-  @inferred Tomogram(data, g; dims=Tomograms.dims(img))
+  @inferred Tomogram(data, g; dims=Tomograms.namedaxes(img))
   @inferred Tomograms.griddims(img)
   @inferred g[:, 2, 1:2:2]
   @inferred img[2, :, :, 1, 3]
@@ -198,7 +198,7 @@ end
   @inferred selectvalue(img; contrast="B", time=0.5)
   # the renumbered grid axes and the slice geometry
   s = img[2, :, 3, :, 3]
-  @test Tomograms.dims(s) == (x=GridAxis(1), z=GridAxis(2))
+  @test Tomograms.namedaxes(s) == (x=GridAxis(1), z=GridAxis(2))
   @test geometry(s) == g[:, 3, :]
 end
 

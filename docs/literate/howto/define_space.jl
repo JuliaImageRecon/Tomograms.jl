@@ -3,8 +3,8 @@
 # A space names the coordinate system of a grid or the ends of a transform. Tomograms defines the
 # patient spaces [`LPS`](@ref) and [`RAS`](@ref) and a [`DefaultSpace`](@ref); a scanner, a session
 # or an atlas gets its own space in the package that knows it. This guide defines spaces and the
-# transforms between them that are known from acquisition metadata. [Grids, Spaces and
-# Transforms](@ref) explains what spaces are for.
+# transforms between them that are known from acquisition metadata. [Domains, Grids and
+# Spaces](@ref) explains what spaces are for.
 
 using Tomograms
 

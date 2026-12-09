@@ -5,7 +5,7 @@
 # places in the mouse. The grids also differ: voxels of 0.5 × 0.5 × 1 mm against voxels of 2 mm.
 # This tutorial gives each image its space, relates the spaces by a transform and resamples the
 # tracer image onto the anatomical grid. [Explore a Tomographic Image](@ref) introduces the
-# anatomical image. [Grids, Spaces and Transforms](@ref) explains spaces and transforms, and [Define
+# anatomical image. [Domains, Grids and Spaces](@ref) explains spaces and transforms, and [Define
 # a Space](@ref) how packages define them.
 
 using Tomograms, CairoMakie

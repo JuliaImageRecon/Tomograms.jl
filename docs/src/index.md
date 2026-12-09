@@ -97,7 +97,7 @@ through these types.
 - How-to guides: [Wrap a Reconstruction in a Tomogram](@ref), [Define a Space](@ref),
   [Write a Resampler](@ref), [Produce a Segmentation](@ref),
   [Simulate Data Without the Inverse Crime](@ref), [Place the Frames of a Moving Object](@ref).
-- Explanation: [Grids, Spaces and Transforms](@ref) and [Segments and Layers](@ref).
+- Explanation: [Domains, Grids and Spaces](@ref) and [Segments and Layers](@ref).
 - Reference: [Spaces and Grids](api/grids.md), [Transforms](api/transforms.md),
   [Images](api/images.md), [Resampling](api/resampling.md), [Segmentations](api/segmentations.md),
   [ImageGeoms and ImagePhantoms](api/extensions.md),

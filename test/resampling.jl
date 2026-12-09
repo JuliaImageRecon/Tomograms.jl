@@ -6,7 +6,7 @@
   for r in (NearestResampler(), LinearResampler(), BSplineResampler(0), BSplineResampler(1))
     out = resample(r, img, g)
     @test parent(out) == data
-    @test geometry(out) === g && Tomograms.dims(out) === Tomograms.dims(img)
+    @test geometry(out) === g && Tomograms.namedaxes(out) === Tomograms.namedaxes(img)
   end
   # a grid shifted by two voxels along x reads the input two voxels further; beyond the input: fill
   shifted = GridGeometry((5, 4, 3); spacing=(1.0, 2.0, 0.5), origin=(2.0, 0.0, 0.0), space=LPS())
