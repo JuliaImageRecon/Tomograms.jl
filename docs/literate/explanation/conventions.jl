@@ -171,7 +171,7 @@ Tomograms.origin(ras), index_to_world(ras, (4, 1, 1)) == t(index_to_world(lps, (
 # memory order. MPI reconstructions, for example, have the dimensions (contrast, x, y, z, time):
 
 grid = GridGeometry((40, 40, 20); spacing=(1.0, 1.0, 2.0))
-d = ImageDomain(grid; dims=(contrast=CategoricalAxis(["tracer A", "tracer B"]),
+d = ImageDomain(grid; axes=(contrast=CategoricalAxis(["tracer A", "tracer B"]),
                          x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
                          time=NumericAxis(0.0:0.5:4.5; unit="s")))
 
@@ -277,11 +277,15 @@ Tomograms.domain(img[z=10, time=1:5]) == d[z=10, time=1:5]
 
 dims(permutedims(d, (5, 1, 2, 3, 4)))
 
-# A reduction such as `sum(img; dims=5)` keeps the dimension with length 1. A reduced grid dimension
-# becomes one voxel at the center of the grid, a reduced non-grid dimension gets the index `1:1`,
-# since the values it summarized no longer belong to it:
+# Functions of Base take dimensions by position. [`dimnum`](@ref) gives the position of a name:
 
-axis(sum(img; dims=5), :time)
+dimnum(d, :time), dimnum(d, (:x, :y))
+
+# A reduction such as `sum(img; dims=dimnum(img, :time))` keeps the dimension with length 1. A
+# reduced grid dimension becomes one voxel at the center of the grid, a reduced non-grid dimension
+# gets the index `1:1`, since the values it summarized no longer belong to it:
+
+axis(sum(img; dims=dimnum(img, :time)), :time)
 
 # ## Broadcasting compares domains
 #

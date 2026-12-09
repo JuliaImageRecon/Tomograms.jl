@@ -93,6 +93,6 @@ function findlabel(a, v)
 end
 
 # default names of the dimensions: grid axes x1, x2, ...; other dimensions dim_d
-default_dims(::Val{Ns}, N) where {Ns} =
+default_axes(::Val{Ns}, N) where {Ns} =
   NamedTuple{ntuple(d -> d <= Ns ? Symbol(:x, d) : Symbol(:dim_, d), N)}(
     ntuple(d -> d <= Ns ? GridAxis(d) : nothing, N))

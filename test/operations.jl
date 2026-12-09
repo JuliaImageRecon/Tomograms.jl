@@ -6,7 +6,7 @@
   g = GridGeometry((4, 3); spacing=(1.0, 2.0), origin=(1.0, -1.0), space=LPS())
   data = reshape(Float64.(1:60), 4, 3, 5)
   times = NumericAxis(0.0:0.5:2.0; unit="s")
-  img = Tomogram(data, g; dims=(x=GridAxis(1), y=GridAxis(2), time=times), meta=(note="op",))
+  img = Tomogram(data, g; axes=(x=GridAxis(1), y=GridAxis(2), time=times), meta=(note="op",))
   same(a, b) = a isa Tomogram && geometry(a) == geometry(b) && Tomograms.namedaxes(a) == Tomograms.namedaxes(b) &&
                meta(a) == meta(b)
 end

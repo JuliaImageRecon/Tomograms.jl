@@ -17,7 +17,7 @@ A segment of a [`Segmentation`](@ref): the voxels whose label is `value` in laye
 * `name`: the name; [`Segmentation`](@ref) requires names to be unique.
 * `layer`: the index along the [`LayerAxis`](@ref) dimension of the segmentation; 1 without one.
 * `value`: the label of the segment in its layer; [`Segmentation`](@ref) requires at least 1.
-  `Segmentation(geom)` fills the labels with 0, `removesegment` writes 0, and `addsegment` treats
+  `Segmentation(geometry)` fills the labels with 0, `removesegment` writes 0, and `addsegment` treats
   0 as free.
 * `meta`: stored and returned; this package does not read it.
 
@@ -56,7 +56,7 @@ Base.getindex(a::LayerAxis, r::AbstractRange{<:Integer}) = (@boundscheck checkbo
 """
     Segmentation(labels, names)
     Segmentation(labels, segments)
-    Segmentation(geom; eltype=UInt8)
+    Segmentation(geometry; eltype=UInt8)
 
 Segments on a grid, stored as label maps: `labels` is an [`AbstractTomogram`](@ref) of integers on
 the grid, and a segment is the set of voxels whose label is its value in its layer (see
@@ -68,8 +68,8 @@ time; a segment is the same object in every frame and may be empty in some.
   value `k`. Throws an `ArgumentError` if a label is negative or larger than `length(names)`.
 * `segments`: a vector of [`Segment`](@ref)s. The labels are not checked: values without a segment
   stay in the array, and [`addsegment`](@ref) counts their voxels as taken.
-* `geom`: an empty segmentation, all labels 0 and no segments, on the grid `geom`, with labels of
-  type `eltype` in an `Array`.
+* `geometry`: an empty segmentation, all labels 0 and no segments, on the grid `geometry`, with
+  labels of type `eltype` in an `Array`.
 
 A segmentation is an image of its labels: [`geometry`](@ref), [`dims`](@ref),
 [`axis`](@ref Tomograms.axis), [`meta`](@ref) and `parent` are those of `labels`.
@@ -117,8 +117,8 @@ function Segmentation(labels::AbstractTomogram{<:Integer}, names::AbstractVector
   Segmentation(labels, [Segment(n, 1, k) for (k, n) in enumerate(names)])
 end
 
-Segmentation(geom::AbstractGeometry; eltype::Type{<:Integer}=UInt8) =
-  Segmentation(Tomogram(zeros(eltype, size(geom)), geom), Segment[])
+Segmentation(geometry::AbstractGeometry; eltype::Type{<:Integer}=UInt8) =
+  Segmentation(Tomogram(zeros(eltype, size(geometry)), geometry), Segment[])
 
 function checksegments(image::AbstractTomogram{T}, segments) where {T}
   D = namedaxes(image)
@@ -303,12 +303,12 @@ function addsegment(seg::Segmentation{T}, mask::AbstractArray{Bool}; name::Abstr
     newdata = similar(data, (size(data)..., 2))
     selectdim(newdata, ndims(data) + 1, 1) .= data
     selectdim(newdata, ndims(data) + 1, 2) .= T.(m)
-    image = Tomogram(newdata, geometry(seg); dims=merge(namedaxes(seg), (layer=LayerAxis(2),)), meta=metaof(seg))
+    image = Tomogram(newdata, geometry(seg); axes=merge(namedaxes(seg), (layer=LayerAxis(2),)), meta=metaof(seg))
   else
     newdata = cat(data, reshape(T.(m), ntuple(d -> d == ld ? 1 : size(data, d), ndims(data))); dims=ld)
     D = namedaxes(seg)
     newdims = NamedTuple{keys(D)}(ntuple(d -> d == ld ? LayerAxis(nlayers + 1) : D[d], length(D)))
-    image = Tomogram(newdata, geometry(seg); dims=newdims, meta=metaof(seg))
+    image = Tomogram(newdata, geometry(seg); axes=newdims, meta=metaof(seg))
   end
   Segmentation(image, [seg.segments; Segment(String(name), nlayers + 1, 1, meta)])
 end

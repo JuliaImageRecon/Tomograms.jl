@@ -15,7 +15,7 @@ using Tomograms
 # left, +y toward the back and +z toward the head, centered at (0, 0, 0)
 g = GridGeometry((64, 64, 32); spacing=(0.5, 0.5, 1.0), center=(0, 0, 0), space=LPS())
 # the three array dimensions are the index axes 1 to 3 of the grid, named x, y and z
-img = Tomogram(rand(Float32, 64, 64, 32), g; dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3)))
+img = Tomogram(rand(Float32, 64, 64, 32), g; axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3)))
 slice = img[z=16]                               # a 64 × 64 image that keeps its place in the volume
 index_to_world(geometry(slice), (1, 1)), space(slice)
 ```

@@ -68,7 +68,7 @@ nothing #hide
 gt = geometry(frame)
 naive = Tomogram(parent(frame), GridGeometry(size(gt); spacing=Tuple(spacing(gt)), center=Tuple(fov_center(gt)),
                                                 space=LPS());
-                  dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3)))
+                  axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3)))
 nothing #hide
 
 # ## Resampling through the transform

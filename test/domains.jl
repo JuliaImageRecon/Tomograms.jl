@@ -3,7 +3,7 @@
   g = GridGeometry((4, 3, 2); spacing=(0.5, 1.0, 2.0), origin=(1.0, 2.0, 3.0), space=LPS())
   D = (contrast=CategoricalAxis(["A", "B"]), x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
        time=NumericAxis(0.0:0.25:1.0; unit="s"))
-  dom = ImageDomain(g; dims=D)
+  dom = ImageDomain(g; axes=D)
 end
 
 @testitem "ImageDomain: construction and size" tags = [:domains] setup = [MPIDomain] begin
@@ -16,20 +16,20 @@ end
   d0 = ImageDomain(g)
   @test dims(d0) == (:x1, :x2, :x3) && size(d0) == (4, 3, 2)
   # the checks of the axes run in the constructor
-  @test_throws ArgumentError ImageDomain(g; dims=(x=GridAxis(1), y=GridAxis(1), z=GridAxis(3)))
-  @test_throws ArgumentError ImageDomain(g; dims=(x=GridAxis(1), y=GridAxis(2)))
-  @test_throws ArgumentError ImageDomain(g; dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), t=nothing))
-  @test_throws ArgumentError ImageDomain(g; dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), t=2.0))
+  @test_throws ArgumentError ImageDomain(g; axes=(x=GridAxis(1), y=GridAxis(1), z=GridAxis(3)))
+  @test_throws ArgumentError ImageDomain(g; axes=(x=GridAxis(1), y=GridAxis(2)))
+  @test_throws ArgumentError ImageDomain(g; axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), t=nothing))
+  @test_throws ArgumentError ImageDomain(g; axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), t=2.0))
   @test sprint(show, dom) == "ImageDomain(2×4×3×2×5 in LPS with dims contrast, x, y, z, time)"
 end
 
 @testitem "ImageDomain: equality" tags = [:domains] setup = [MPIDomain] begin
-  same = ImageDomain(g; dims=(contrast=CategoricalAxis(["A", "B"]), x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
+  same = ImageDomain(g; axes=(contrast=CategoricalAxis(["A", "B"]), x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
                               time=NumericAxis(collect(0.0:0.25:1.0); unit="s")))
   @test same == dom && isequal(same, dom) && hash(same) == hash(dom)
-  @test dom != ImageDomain(g; dims=merge(D, (time=1:5,)))
+  @test dom != ImageDomain(g; axes=merge(D, (time=1:5,)))
   shifted = ImageDomain(GridGeometry((4, 3, 2); spacing=(0.5, 1.0, 2.0), origin=(1.0, 2.0, 3.0 + 1e-12), space=LPS());
-                        dims=D)
+                        axes=D)
   @test shifted != dom && shifted ≈ dom
   @test !(ImageDomain(g) ≈ dom)
 end
@@ -81,7 +81,7 @@ end
   img = Tomogram(data, dom; meta=(note="test",))
   @test Tomograms.domain(img) === dom && parent(img) === data
   @test geometry(img) === g && Tomograms.namedaxes(img) === D && meta(img) == (note="test",)
-  @test img == Tomogram(data, g; dims=D, meta=(note="test",))
+  @test img == Tomogram(data, g; axes=D, meta=(note="test",))
   # the image only checks the size
   @test_throws DimensionMismatch Tomogram(rand(2, 4, 3, 2, 4), dom)
   @test_throws DimensionMismatch Tomogram(rand(2, 4, 3, 2), dom)
@@ -107,17 +107,27 @@ end
 
 @testitem "Broadcasting checks the axes" tags = [:domains] begin
   g = GridGeometry((4, 3))
-  a = Tomogram(rand(4, 3, 2), g; dims=(x=GridAxis(1), y=GridAxis(2), echo=NumericAxis([1.0, 2.0]; unit="ms")))
+  a = Tomogram(rand(4, 3, 2), g; axes=(x=GridAxis(1), y=GridAxis(2), echo=NumericAxis([1.0, 2.0]; unit="ms")))
   # other values on a non-grid axis: still broadcast (two echo series)
-  b = Tomogram(rand(4, 3, 2), g; dims=(x=GridAxis(1), y=GridAxis(2), echo=NumericAxis([1.5, 3.0]; unit="ms")))
+  b = Tomogram(rand(4, 3, 2), g; axes=(x=GridAxis(1), y=GridAxis(2), echo=NumericAxis([1.5, 3.0]; unit="ms")))
   @test (a .- b) isa Tomogram && Tomograms.namedaxes(a .- b) == Tomograms.namedaxes(a)
   # a reduced dimension of length 1 broadcasts against the full one
   @test (a .- sum(a; dims=3)) isa Tomogram
   # other names, other grid axes, or other lengths do not
-  @test_throws ArgumentError a .+ Tomogram(rand(4, 3, 2), g; dims=(x=GridAxis(1), y=GridAxis(2), time=1:2))
+  @test_throws ArgumentError a .+ Tomogram(rand(4, 3, 2), g; axes=(x=GridAxis(1), y=GridAxis(2), time=1:2))
   sq = GridGeometry((4, 4))
-  @test_throws ArgumentError Tomogram(rand(4, 4), sq; dims=(x=GridAxis(1), y=GridAxis(2))) .+
-                             Tomogram(rand(4, 4), sq; dims=(x=GridAxis(2), y=GridAxis(1)))
-  c = Tomogram(rand(4, 3, 3), g; dims=(x=GridAxis(1), y=GridAxis(2), echo=1:3))
+  @test_throws ArgumentError Tomogram(rand(4, 4), sq; axes=(x=GridAxis(1), y=GridAxis(2))) .+
+                             Tomogram(rand(4, 4), sq; axes=(x=GridAxis(2), y=GridAxis(1)))
+  c = Tomogram(rand(4, 3, 3), g; axes=(x=GridAxis(1), y=GridAxis(2), echo=1:3))
   @test_throws DimensionMismatch a .+ c
+end
+
+@testitem "Positions of the dimensions" tags = [:domains] setup = [MPIDomain] begin
+  img = Tomogram(zeros(2, 4, 3, 2, 5), dom)
+  for x in (dom, img)
+    @test dimnum(x, :time) == 5 && dimnum(x, :contrast) == 1
+    @test dimnum(x, (:x, :z)) == (2, 4)
+    @test_throws ArgumentError dimnum(x, :echo)
+  end
+  @test size(sum(img; dims=dimnum(img, :time))) == (2, 4, 3, 2, 1)
 end

@@ -37,7 +37,7 @@ end
 function mouse_anatomy()
   g = GridGeometry((64, 48, 64); spacing=(0.5, 0.5, 1.0), center=(0.0, 0.0, 0.0), space=LPS())
   Tomogram([anatomy_value(index_to_world(g, Tuple(i))) for i in CartesianIndices(size(g))], g;
-            dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3)))
+            axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3)))
 end
 
 # the mouse in the tracer scanner: rotated by 10 degrees about z and shifted; the transform maps
@@ -92,6 +92,6 @@ function mouse_tracer()
   for (n, time) in enumerate(times), k in eachindex(ORGANS)
     data[:, :, :, n] .+= curve(ORGANS[k][1], time) .* maps[k]
   end
-  Tomogram(data, g; dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time=times),
+  Tomogram(data, g; axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time=times),
             meta=(quantity="tracer concentration", unit="a.u."))
 end

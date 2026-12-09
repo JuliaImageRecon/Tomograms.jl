@@ -10,16 +10,16 @@ abstract type AbstractTomogram{T,N} <: AbstractArray{T,N} end
 
 """
     Tomogram(data, domain::ImageDomain; meta=(;))
-    Tomogram(data, geom; dims=(x1=GridAxis(1), ..., dim_d=Base.OneTo(n), ...), meta=(;))
+    Tomogram(data, geometry; axes=(x1=GridAxis(1), ..., dim_d=Base.OneTo(n), ...), meta=(;))
 
-A tomographic image: an array `data` on an [`ImageDomain`](@ref), the grid geometry `geom` with a
-named description of every dimension. The second form builds the domain from `geom` and `dims`.
+A tomographic image: an array `data` on an [`ImageDomain`](@ref), the grid `geometry` with the axes
+of all dimensions. The second form builds the domain from `geometry` and `axes`.
 
-* `dims`: a `NamedTuple` with one entry per dimension of `data`, in order. A [`GridAxis`](@ref)`(k)`
-  marks index axis `k` of the geometry; every grid axis appears once. Any other dimension is
-  described by a vector with one value per index: a [`NumericAxis`](@ref) (ordered coordinates with
-  a unit), a [`CategoricalAxis`](@ref) (labels), or any `AbstractVector`. The names are part of the
-  type. Default: the grid axes `x1, x2, ...` first, then `dim_d = Base.OneTo(n)` for further
+* `axes`: a `NamedTuple` from the name of each dimension of `data` to its axis, in order. A
+  [`GridAxis`](@ref)`(k)` marks index axis `k` of the geometry; every grid axis appears once. Any
+  other dimension is described by a vector with one value per index: a [`NumericAxis`](@ref)
+  (ordered coordinates with a unit), a [`CategoricalAxis`](@ref) (labels), or any
+  `AbstractVector`. The names are part of the type. Default: the grid axes `x1, x2, ...` first, then `dim_d = Base.OneTo(n)` for further
   dimensions. An entry `nothing` is replaced by `Base.OneTo(n)`.
 * `meta`: stored and returned by [`meta`](@ref); this package does not read it.
 
@@ -36,14 +36,14 @@ Other indices, such as vectors and logical masks, give a plain array. `map` and 
 several images need them in one space and on the same grid; `map` also needs all arguments of the
 same size. `parent(img)` is the array, on whatever device it lives.
 
-Throws an `ArgumentError` or a `DimensionMismatch` if `dims` does not fit the data and the geometry,
+Throws an `ArgumentError` or a `DimensionMismatch` if `axes` does not fit the data and the geometry,
 and a `DimensionMismatch` if the data does not have the size of the domain.
 
 # Example
 ```julia
 g = GridGeometry((40, 40, 20); spacing=(1.0, 1.0, 2.0))
 img = Tomogram(rand(Float32, 2, 40, 40, 20, 100), g;
-                   dims=(contrast=CategoricalAxis(["tracer A", "tracer B"]),
+                   axes=(contrast=CategoricalAxis(["tracer A", "tracer B"]),
                          x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
                          time=NumericAxis(range(0, step=0.02, length=100); unit="s")))
 img[contrast=2, time=51]                    # by index: a 40x40x20 Tomogram on g
@@ -62,13 +62,14 @@ end
 
 Tomogram(data::AbstractArray, domain::ImageDomain; meta=NamedTuple()) = Tomogram(data, domain, meta)
 
-function Tomogram(data::AbstractArray, geom::AbstractGeometry;
-                  dims::NamedTuple=default_dims(Val(ndims(geom)), ndims(data)), meta=NamedTuple())
+# the keyword axes shadows Base.axes in the body
+function Tomogram(data::AbstractArray, geometry::AbstractGeometry;
+                  axes::NamedTuple=default_axes(Val(ndims(geometry)), ndims(data)), meta=NamedTuple())
   N = ndims(data)
-  length(dims) == N || throw(ArgumentError("dims needs one entry per dimension of the data ($N), got $(length(dims))"))
+  length(axes) == N || throw(ArgumentError("axes needs one entry per dimension of the data ($N), got $(length(axes))"))
   # fill the default index vectors of non-grid dimensions
-  dims = NamedTuple{keys(dims)}(map((a, n) -> a === nothing ? Base.OneTo(n) : a, Tuple(dims), size(data)))
-  Tomogram(data, ImageDomain(geom; dims), meta)
+  filled = NamedTuple{keys(axes)}(map((a, n) -> a === nothing ? Base.OneTo(n) : a, Tuple(axes), size(data)))
+  Tomogram(data, ImageDomain(geometry; axes=filled), meta)
 end
 
 function checksize(data::AbstractArray, domain::ImageDomain)
@@ -118,6 +119,22 @@ function axis(x::Union{AbstractTomogram,ImageDomain}, d::Integer)
   1 <= d <= ndims(x) || throw(ArgumentError("no dimension $d; there are $(ndims(x))"))
   namedaxes(x)[d]
 end
+
+"""
+    dimnum(x, name::Symbol)
+    dimnum(x, names::Tuple)
+
+The position of the dimension `name` of an image or a domain, or the positions of several. For
+functions that take dimensions by position, such as `sum(img; dims=dimnum(img, :time))` or
+`dropdims(img; dims=dimnum(img, (:z, :time)))`. Throws an `ArgumentError` if there is no such
+dimension.
+"""
+function dimnum(x::Union{AbstractTomogram,ImageDomain}, name::Symbol)
+  k = findfirst(==(name), dims(x))
+  k === nothing && throw(ArgumentError("no dimension $name; the dimensions are $(join(dims(x), ", "))"))
+  k
+end
+dimnum(x::Union{AbstractTomogram,ImageDomain}, names::Tuple{Vararg{Symbol}}) = map(n -> dimnum(x, n), names)
 
 
 """

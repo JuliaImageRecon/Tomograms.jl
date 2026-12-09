@@ -37,7 +37,7 @@ length(move), source(move), target(move)
 
 frames = [anatomy_value(move[k](index_to_world(slab, (i, j, l)))) for i in 1:64, j in 1:48, l in 1:3, k in 1:20]
 img = Tomogram(frames, slab;
-                dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time=NumericAxis(0.25 .* (0:19); unit="s")))
+                axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time=NumericAxis(0.25 .* (0:19); unit="s")))
 summary(img)
 
 # In the scanner, the frames show different slices of the mouse at the same place. The figure shows
@@ -84,7 +84,7 @@ slices(k) = extrema(findall(vec(any(covered[:, :, :, k]; dims=(1, 2)))))
 values = ifelse.(covered, parent(placed), 0.0)
 counts = dropdims(sum(covered; dims=4); dims=4)
 volume = Tomogram(dropdims(sum(values; dims=4); dims=4) ./ ifelse.(counts .> 0, counts, NaN), body;
-                   dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3)))
+                   axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3)))
 count(isnan, parent(volume)) ÷ (64 * 48)
 
 # The largest difference between the assembled volume and the anatomy, evaluated directly on the

@@ -21,7 +21,7 @@ end
   @test_throws ArgumentError Segmentation(labels, ["a"])
   @test_throws ArgumentError Segmentation(Tomogram(Int8[0 -1; 1 0], GridGeometry((2, 2))), ["a"])
   # names given for labels with layers
-  layered = Tomogram(zeros(UInt8, 2, 2, 2), GridGeometry((2, 2)); dims=(x=GridAxis(1), y=GridAxis(2), layer=LayerAxis(2)))
+  layered = Tomogram(zeros(UInt8, 2, 2, 2), GridGeometry((2, 2)); axes=(x=GridAxis(1), y=GridAxis(2), layer=LayerAxis(2)))
   @test_throws ArgumentError Segmentation(layered, ["a"])
   # segments: unique names, unique (layer, value), values in 1:typemax, existing layers
   @test_throws ArgumentError Segmentation(labels, [Segment("a", 1, 1), Segment("a", 1, 2)])
@@ -32,7 +32,7 @@ end
   @test Segmentation(layered, [Segment("a", 1, 1), Segment("b", 2, 1)]) isa Segmentation
   # at most one layer dimension
   two = Tomogram(zeros(UInt8, 2, 2, 1, 1), GridGeometry((2, 2));
-                  dims=(x=GridAxis(1), y=GridAxis(2), l1=LayerAxis(1), l2=LayerAxis(1)))
+                  axes=(x=GridAxis(1), y=GridAxis(2), l1=LayerAxis(1), l2=LayerAxis(1)))
   @test_throws ArgumentError Segmentation(two, Segment[])
   # empty, with the label type as a parameter
   e = Segmentation(g)
@@ -91,7 +91,7 @@ end
   full = foldl((f, k) -> addsegment(f, onehot(k); name="s$k"), 1:256; init=full)
   @test size(full) == (16, 16, 2) && (segments(full)[end].layer, segments(full)[end].value) == (2, 1)
   # a dimension named layer that is no LayerAxis
-  odd = Segmentation(Tomogram(zeros(UInt8, 4, 4, 1), g; dims=(x=GridAxis(1), y=GridAxis(2), layer=1:1)), Segment[])
+  odd = Segmentation(Tomogram(zeros(UInt8, 4, 4, 1), g; axes=(x=GridAxis(1), y=GridAxis(2), layer=1:1)), Segment[])
   o = falses(4, 4, 1); o[1] = true
   odd = addsegment(odd, o; name="a")
   @test_throws ArgumentError addsegment(odd, o; name="b")
@@ -101,7 +101,7 @@ end
   # a segment over time: the same object in every frame, empty in some
   data = zeros(UInt8, 4, 4, 3)
   data[2, 2, 1] = 1; data[2, 3, 2] = 1
-  seg = Segmentation(Tomogram(data, g; dims=(x=GridAxis(1), y=GridAxis(2), time=NumericAxis([0.0, 0.5, 1.0]; unit="s"))),
+  seg = Segmentation(Tomogram(data, g; axes=(x=GridAxis(1), y=GridAxis(2), time=NumericAxis([0.0, 0.5, 1.0]; unit="s"))),
                      ["cell"])
   s = segment(seg, "cell")
   @test size(s) == (4, 4, 3) && count(parent(s)) == 2 && !any(parent(s)[:, :, 3])

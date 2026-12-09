@@ -1,7 +1,7 @@
 @testitem "Resampling: same grid and whole-voxel shifts" tags = [:resampling] begin
   g = GridGeometry((5, 4, 3); spacing=(1.0, 2.0, 0.5), origin=(0.0, 0.0, 0.0), space=LPS())
   data = reshape(Float32.(1:(2*5*4*3*3)), 2, 5, 4, 3, 3)
-  img = Tomogram(data, g; dims=(a=CategoricalAxis(1:2), x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), b=NumericAxis(1:3)))
+  img = Tomogram(data, g; axes=(a=CategoricalAxis(1:2), x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), b=NumericAxis(1:3)))
   # on its own grid every output voxel is an input voxel center: the data, exactly
   for r in (NearestResampler(), LinearResampler(), BSplineResampler(0), BSplineResampler(1))
     out = resample(r, img, g)

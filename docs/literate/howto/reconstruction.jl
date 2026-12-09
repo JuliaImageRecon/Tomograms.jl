@@ -45,7 +45,7 @@ fov_center(g) ≈ center
 
 reco = zeros(ComplexF32, 64, 64, 8, 3, 4)
 img = Tomogram(reco, g;
-                dims=(read=GridAxis(1), phase=GridAxis(2), slice=GridAxis(3),
+                axes=(read=GridAxis(1), phase=GridAxis(2), slice=GridAxis(3),
                       echo=NumericAxis([5.0, 10.0, 15.0]; unit="ms"), coil=CategoricalAxis(1:4)),
                 meta=(quantity="MR signal", unit="a.u.", method="direct reconstruction"))
 summary(img)
@@ -71,7 +71,7 @@ voxel = (40.0, 40.0, 20.0) ./ matrix
 g = GridGeometry(matrix; spacing=voxel, center=(0.0, 0.0, 5.0), space=MPIScanner())
 c = rand(Float32, 2, 20, 20, 10, 50)
 mpi = Tomogram(c, g;
-                dims=(contrast=CategoricalAxis(["tracer A", "tracer B"]),
+                axes=(contrast=CategoricalAxis(["tracer A", "tracer B"]),
                       x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
                       time=NumericAxis(0.0215 .* (0:49); unit="s")),
                 meta=(quantity="concentration", unit="mmol/L"))

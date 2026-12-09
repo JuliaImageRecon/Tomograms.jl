@@ -9,6 +9,7 @@ Tomogram
 geometry
 dims
 Tomograms.axis
+dimnum
 Tomograms.griddims
 meta
 withmeta

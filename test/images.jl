@@ -2,7 +2,7 @@
   # (contrast, x, y, z, time) with the grid dimensions in the middle, as MPI reconstructions have
   g = GridGeometry((4, 3, 2); spacing=(0.5, 1.0, 2.0), origin=(1.0, 2.0, 3.0), space=LPS())
   data = reshape(Float32.(1:(2*4*3*2*5)), 2, 4, 3, 2, 5)
-  img = Tomogram(data, g; dims=(contrast=CategoricalAxis(["A", "B"]), x=GridAxis(1), y=GridAxis(2),
+  img = Tomogram(data, g; axes=(contrast=CategoricalAxis(["A", "B"]), x=GridAxis(1), y=GridAxis(2),
                                     z=GridAxis(3), time=NumericAxis(0.0:0.25:1.0; unit="s")),
                      meta=(note="test",))
 end
@@ -42,12 +42,12 @@ end
   d = Tomograms.namedaxes(Tomogram(rand(4, 3, 2, 7), g))
   @test keys(d) == (:x1, :x2, :x3, :dim_4) && d.x2 == GridAxis(2) && d.dim_4 == 1:7
   # sizes of data, geometry and axes must agree, and every index axis needs one GridAxis
-  @test_throws DimensionMismatch Tomogram(data, g; dims=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
+  @test_throws DimensionMismatch Tomogram(data, g; axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
                                                              a=1:2, b=1:5))
-  @test_throws ArgumentError Tomogram(data, g; dims=(a=1:2, x=GridAxis(1), y=GridAxis(1), z=GridAxis(3), b=1:5))
-  @test_throws DimensionMismatch Tomogram(data, g; dims=(contrast=["A"], x=GridAxis(1), y=GridAxis(2),
+  @test_throws ArgumentError Tomogram(data, g; axes=(a=1:2, x=GridAxis(1), y=GridAxis(1), z=GridAxis(3), b=1:5))
+  @test_throws DimensionMismatch Tomogram(data, g; axes=(contrast=["A"], x=GridAxis(1), y=GridAxis(2),
                                                              z=GridAxis(3), time=1:5))
-  @test_throws ArgumentError Tomogram(data, g; dims=(contrast=1:2, x=GridAxis(1)))
+  @test_throws ArgumentError Tomogram(data, g; axes=(contrast=1:2, x=GridAxis(1)))
 end
 
 @testitem "Tomogram: selections keep the geometry" tags = [:images] setup = [MPIImage] begin
@@ -141,7 +141,7 @@ end
   # several arguments: images on the same grid, or arrays of the same size
   @test map(+, img, img) == parent(img) .* 2 && map(+, img, img) isa Tomogram
   @test map(+, img, data) isa Tomogram
-  other = Tomogram(data, GridGeometry((4, 3, 2); space=LPS()); dims=Tomograms.namedaxes(img))
+  other = Tomogram(data, GridGeometry((4, 3, 2); space=LPS()); axes=Tomograms.namedaxes(img))
   @test_throws ArgumentError map(+, img, other)
   # no expansion of dimensions, unlike broadcasting
   @test_throws DimensionMismatch map(+, img, ones(Float32, 2))
@@ -187,7 +187,7 @@ end
 @testitem "Tomogram: construction and selections are inferred" tags = [:images] setup = [MPIImage] begin
   # the structure of a selection follows from the types of the indices, so the result type is known
   @inferred GridGeometry((4, 3, 2); spacing=(0.5, 1.0, 2.0), space=LPS())
-  @inferred Tomogram(data, g; dims=Tomograms.namedaxes(img))
+  @inferred Tomogram(data, g; axes=Tomograms.namedaxes(img))
   @inferred Tomograms.griddims(img)
   @inferred g[:, 2, 1:2:2]
   @inferred img[2, :, :, 1, 3]

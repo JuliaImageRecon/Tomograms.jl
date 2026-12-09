@@ -19,7 +19,7 @@ export AbstractGeometry, GridGeometry, spacing, voxelsize, space, affine, index_
        world_to_index, fov, fov_center, axiscoords
 export AbstractSpatialTransform, AffineTransform, AbstractVaryingTransform, TransformSeries, source, target, transform_between, transform_geometry
 export GridAxis, NumericAxis, CategoricalAxis
-export ImageDomain, dims, axis
+export ImageDomain, dims, axis, dimnum
 export AbstractTomogram, Tomogram, geometry, meta, withmeta, selectvalue
 export AbstractResampler, NearestResampler, LinearResampler, BSplineResampler, resample
 export AbstractSegmentation, Segmentation, Segment, LayerAxis, segments, segment, addsegment, removesegment

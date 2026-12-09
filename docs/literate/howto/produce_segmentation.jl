@@ -83,7 +83,7 @@ segments(seg)[end].meta
 
 times = NumericAxis([0.0, 0.5, 1.0]; unit="s")
 moving = [phantom(g, [circle((-10.0 + 10t, 0.0), 5.0, 1.0)]) for t in times]
-frames = Tomogram(UInt8.(stack(parent.(moving))), g; dims=(x=GridAxis(1), y=GridAxis(2), time=times))
+frames = Tomogram(UInt8.(stack(parent.(moving))), g; axes=(x=GridAxis(1), y=GridAxis(2), time=times))
 cell = Segmentation(frames, ["cell"])
 summary(segment(cell, "cell"))
 
@@ -99,7 +99,7 @@ summary(segment(cell, "cell"))
 stored = zeros(UInt8, 48, 48, 2)                 # as read from a file
 stored[:, :, 1] .= parent(img) .> 0.5             # layer 1: the vessel, value 1
 stored[:, :, 2] .= parent(img) .> 2.5             # layer 2: the hotspot, value 1
-layered = Tomogram(stored, g; dims=(x=GridAxis(1), y=GridAxis(2), layer=LayerAxis(2)))
+layered = Tomogram(stored, g; axes=(x=GridAxis(1), y=GridAxis(2), layer=LayerAxis(2)))
 fromfile = Segmentation(layered, [Segment("vessel", 1, 1), Segment("hotspot", 2, 1)])
 parent(segment(fromfile, "hotspot")) == parent(segment(seg, "hotspot"))
 
@@ -116,7 +116,7 @@ parent(segment(fromfile, "hotspot")) == parent(segment(seg, "hotspot"))
 #
 # ## Limits
 #
-# * `Segmentation(geom)` allocates its labels as an `Array`. For a GPU, build the labels there and
+# * `Segmentation(geometry)` allocates its labels as an `Array`. For a GPU, build the labels there and
 #   pass them to `Segmentation(labels, names)`, or move the segmentation with `adapt`.
 # * `addsegment` and `removesegment` copy the labels on every call.
 # * Masks resampled with nearest neighbor can lose thin parts on a coarser grid;
