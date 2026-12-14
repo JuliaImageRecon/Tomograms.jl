@@ -8,6 +8,7 @@ spaces, and resampling puts an image onto another grid. Segmentations store name
 module Tomograms
 
 using LinearAlgebra, StaticArrays
+using Compat: @compat
 using Adapt
 using KernelAbstractions
 import Interpolations
@@ -24,9 +25,9 @@ export AbstractTomogram, Tomogram, geometry, meta, withmeta, selectvalue
 export AbstractResampler, NearestResampler, LinearResampler, BSplineResampler, resample
 export AbstractSegmentation, Segmentation, Segment, LayerAxis, segments, segment, addsegment, removesegment
 
-public spacename, worlddims, origin, direction, subgrid, compose, checkspaces, support_mask, seriesdim
-public AbstractDomain, domain, griddims, unit, indexof, labels
-public resample!, default_resampler, supports, resample_eltype, IndexMap, index_map
+@compat public spacename, worlddims, origin, direction, subgrid, compose, checkspaces, support_mask, seriesdim
+@compat public AbstractDomain, domain, griddims, unit, indexof, labels
+@compat public resample!, default_resampler, supports, resample_eltype, IndexMap, index_map
 
 include("spaces/spaces.jl")
 include("geometry/geometry.jl")

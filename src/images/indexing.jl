@@ -44,7 +44,12 @@ function selectvalue(img::AbstractTomogram; kwargs...)
       throw(ArgumentError("dimension $k is a grid axis, which has no values of its own; use index_to_world " *
                           "and world_to_index, or resample"))
   end
-  img[ntuple(d -> haskey(kwargs, names[d]) ? indexof(D[d], kwargs[names[d]]) : Colon(), ndims(img))...]
+  img[valueindices(D, values(kwargs))...]
+end
+
+# the index of each dimension: that of the given value, or all; built from the names, so that it is inferred
+@generated function valueindices(D::NamedTuple{names}, values::NamedTuple{given}) where {names,given}
+  Expr(:tuple, (n in given ? :(indexof(D.$n, values.$n)) : :(Colon()) for n in names)...)
 end
 
 function select(f, img::Tomogram, I::Tuple)
