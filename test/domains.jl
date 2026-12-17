@@ -96,13 +96,12 @@ end
   @test size(Tomograms.domain(r)) == (2, 4, 1, 2, 1) && axis(r, :time) == 1:1
 end
 
-@testitem "Allocation on a domain" tags = [:domains] setup = [MPIDomain] begin
-  using JLArrays
+@testitem "Allocation on a domain" tags = [:domains, :gpu] setup = [MPIDomain, Device] begin
   img = similar(Array{Float32}, dom)
   @test img isa Tomogram{Float32,5} && parent(img) isa Array{Float32,5}
   @test Tomograms.domain(img) === dom && meta(img) == NamedTuple()
-  gimg = similar(JLArray{Float32}, dom)
-  @test parent(gimg) isa JLArray{Float32,5} && size(gimg) == size(dom)
+  gimg = similar(DeviceArray{Float32}, dom)
+  @test parent(gimg) isa DeviceArray{Float32,5} && size(gimg) == size(dom)
 end
 
 @testitem "Broadcasting checks the axes" tags = [:domains] begin

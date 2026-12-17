@@ -126,14 +126,13 @@ end
   @test parent(c) == reverse(data; dims=1)
 end
 
-@testitem "Operations: on other devices" tags = [:operations] setup = [OpImage] begin
-  using JLArrays, Adapt
-  d = adapt(JLArray, img)
-  JLArrays.allowscalar(false)
+@testitem "Operations: on other devices" tags = [:operations, :gpu] setup = [OpImage, Device] begin
+  d = adapt(DeviceArray, img)
+  allowscalar(false)
   for r in (sum(d; dims=3), maximum(d; dims=1), cumsum(d; dims=3), accumulate(+, d; dims=1), rotl90(d[time=1]),
             dropdims(sum(d; dims=3); dims=3))
-    @test r isa Tomogram && parent(r) isa JLArray
+    @test r isa Tomogram && parent(r) isa DeviceArray
   end
   @test Array(parent(maximum(d; dims=1))) == maximum(data; dims=1)
-  JLArrays.allowscalar(true)
+  allowscalar(true)
 end

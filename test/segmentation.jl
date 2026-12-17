@@ -172,25 +172,24 @@ end
   end
 end
 
-@testitem "Segmentation: arrays of other devices" tags = [:segmentation] setup = [SegData] begin
-  using JLArrays, Adapt
+@testitem "Segmentation: arrays of other devices" tags = [:segmentation, :gpu] setup = [SegData, Device] begin
   seg = addsegment(addsegment(Segmentation(g), vessel; name="vessel"), hotspot; name="hotspot")
-  d = adapt(JLArray, seg)
-  @test d isa Segmentation && parent(d) isa JLArray && segments(d) == segments(seg)
-  JLArrays.allowscalar(false)
+  d = adapt(DeviceArray, seg)
+  @test d isa Segmentation && parent(d) isa DeviceArray && segments(d) == segments(seg)
+  allowscalar(false)
   s = segment(d, "hotspot")
-  @test parent(s) isa JLArray && Array(parent(s)) == hotspot
-  d2 = addsegment(d, adapt(JLArray, corner); name="corner")
-  @test parent(d2) isa JLArray && Array(parent(segment(d2, "corner"))) == corner
-  d3 = addsegment(d2, adapt(JLArray, vessel); name="vessel again")
-  @test parent(d3) isa JLArray && size(d3) == (4, 4, 3)
+  @test parent(s) isa DeviceArray && Array(parent(s)) == hotspot
+  d2 = addsegment(d, adapt(DeviceArray, corner); name="corner")
+  @test parent(d2) isa DeviceArray && Array(parent(segment(d2, "corner"))) == corner
+  d3 = addsegment(d2, adapt(DeviceArray, vessel); name="vessel again")
+  @test parent(d3) isa DeviceArray && size(d3) == (4, 4, 3)
   c3 = addsegment(addsegment(seg, corner; name="corner"), vessel; name="vessel again")
   @test Array(parent(removesegment(d3, "vessel"))) == parent(removesegment(c3, "vessel"))
   fine = GridGeometry((8, 8); spacing=(0.5, 0.5), origin=(-0.25, -0.25))
   @test Array(parent(resample(d, fine))) == parent(resample(seg, fine))
-  lab = Tomogram(adapt(JLArray, UInt8[0 1; 1 0]), GridGeometry((2, 2)))
+  lab = Tomogram(adapt(DeviceArray, UInt8[0 1; 1 0]), GridGeometry((2, 2)))
   @test Segmentation(lab, ["a"]) isa Segmentation
-  JLArrays.allowscalar(true)
+  allowscalar(true)
 end
 
 @testitem "Segmentation: inference" tags = [:segmentation] setup = [SegData] begin

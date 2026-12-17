@@ -150,26 +150,25 @@ end
   @test map(x -> x + 1, seg) isa Tomogram && !(map(x -> x + 1, seg) isa Segmentation)
 end
 
-@testitem "Tomogram: adapt to other devices" tags = [:images] setup = [MPIImage] begin
-  using JLArrays, Adapt
+@testitem "Tomogram: adapt to other devices" tags = [:images, :gpu] setup = [MPIImage, Device] begin
   # adapt moves the data and keeps geometry, dimensions and metadata
-  d = adapt(JLArray, img)
-  @test parent(d) isa JLArray && geometry(d) === g && Tomograms.namedaxes(d) === Tomograms.namedaxes(img) && meta(d) === meta(img)
+  d = adapt(DeviceArray, img)
+  @test parent(d) isa DeviceArray && geometry(d) === g && Tomograms.namedaxes(d) === Tomograms.namedaxes(img) && meta(d) === meta(img)
   back = adapt(Array, d)
   @test parent(back) isa Array && back == img
-  JLArrays.allowscalar(false)
+  allowscalar(false)
   # selections, broadcasting and similar stay on the device
-  @test parent(d[2, :, :, :, 3]) isa JLArray && geometry(d[2, :, :, :, 3]) === g
+  @test parent(d[2, :, :, :, 3]) isa DeviceArray && geometry(d[2, :, :, :, 3]) === g
   b = 2 .* d .+ 1
-  @test b isa Tomogram && parent(b) isa JLArray && Array(parent(b)) == 2 .* data .+ 1
-  @test parent(similar(d)) isa JLArray && similar(d, Float32, (2, 3)) isa JLArray
-  @test parent(map(x -> 2x, d)) isa JLArray && Array(parent(map(x -> 2x, d))) == 2 .* data
+  @test b isa Tomogram && parent(b) isa DeviceArray && Array(parent(b)) == 2 .* data .+ 1
+  @test parent(similar(d)) isa DeviceArray && similar(d, Float32, (2, 3)) isa DeviceArray
+  @test parent(map(x -> 2x, d)) isa DeviceArray && Array(parent(map(x -> 2x, d))) == 2 .* data
   fine = GridGeometry((8, 6, 4); spacing=(0.25, 0.5, 1.0), origin=(0.875, 1.75, 2.5), space=LPS())
-  @test parent(similar(d, Float32, fine)) isa JLArray
+  @test parent(similar(d, Float32, fine)) isa DeviceArray
   # resampling runs on the device and gives the same values as on the CPU
   r = resample(d, fine)
-  @test parent(r) isa JLArray && Array(parent(r)) == parent(resample(img, fine))
-  JLArrays.allowscalar(true)
+  @test parent(r) isa DeviceArray && Array(parent(r)) == parent(resample(img, fine))
+  allowscalar(true)
 end
 
 @testitem "Tomogram: broadcasting checks space and grid" tags = [:images] begin

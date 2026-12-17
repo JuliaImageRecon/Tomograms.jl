@@ -109,16 +109,16 @@ end
   @test_throws ArgumentError resample(img, GridGeometry((4, 4); space=Bed()), inv(ts))
 end
 
-@testitem "TransformSeries on other devices" tags = [:transforms] begin
-  using LinearAlgebra, JLArrays, Adapt
+@testitem "TransformSeries on other devices" tags = [:transforms, :gpu] setup = [Device] begin
+  using LinearAlgebra
   struct Scanner <: AbstractSpace end
   struct Bed <: AbstractSpace end
   ts = TransformSeries([AffineTransform(Matrix(1.0I, 3, 3), [0.0, 0.0, 2.0k]; source=Bed(), target=Scanner()) for k in 0:2])
   scanner = GridGeometry((4, 4, 1); spacing=(1.0, 1.0, 2.0), space=Scanner())
   img = Tomogram(rand(Float32, 4, 4, 1, 3), scanner; axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time=1:3))
   bed = GridGeometry((4, 4, 6); spacing=(1.0, 1.0, 2.0), space=Bed())
-  JLArrays.allowscalar(false)
-  r = resample(adapt(JLArray, img), bed, ts)
-  @test parent(r) isa JLArray && Array(parent(r)) == parent(resample(img, bed, ts))
-  JLArrays.allowscalar(true)
+  allowscalar(false)
+  r = resample(adapt(DeviceArray, img), bed, ts)
+  @test parent(r) isa DeviceArray && Array(parent(r)) == parent(resample(img, bed, ts))
+  allowscalar(true)
 end
