@@ -46,8 +46,8 @@ body.
 Registration, segmentation and viewers need this information. So does overlaying an MPI image on a
 CT image. It must stay correct through every slice, permutation and resampling. Tomograms keeps it
 with the image, as Rasters.jl does for the coordinate systems of maps (see
-[Related Packages](@ref)). The package never converts lengths. All geometries that meet must
-use the same unit. The examples use millimeters, as DICOM and NIfTI do.
+[Related Packages](@ref)). The package never converts the lengths of a geometry. All geometries that
+meet must use the same unit. The examples use millimeters, as DICOM and NIfTI do.
 
 ## Scope
 
@@ -82,7 +82,8 @@ and StaticArrays.
 **Data types only.** Tomograms holds the results: reconstructed images, segmentations
 and transforms. The algorithms that compute them, such as reconstruction, segmentation and
 registration, live in other packages. So do file readers and viewers. They exchange their results
-through these types.
+through these types. For NIfTI.jl, an extension converts its volumes to images and back (see
+[NIfTI Files](@ref)).
 
 ## Installation
 
@@ -109,5 +110,5 @@ Pkg.add("Tomograms")
 - Explanation: [Domains, Grids and Spaces](@ref) and [Segments and Layers](@ref).
 - Reference: [Spaces and Grids](api/grids.md), [Transforms](api/transforms.md),
   [Images](api/images.md), [Resampling](api/resampling.md), [Segmentations](api/segmentations.md),
-  [ImageGeoms and ImagePhantoms](api/extensions.md),
+  [ImageGeoms and ImagePhantoms](api/extensions.md), [NIfTI Files](api/nifti.md),
   [Conventions of Formats and Packages](@ref) and [Related Packages](@ref).
