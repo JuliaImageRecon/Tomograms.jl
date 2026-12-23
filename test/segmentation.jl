@@ -58,7 +58,7 @@ end
     s = segment(seg, name)
     @test s isa Tomogram{Bool,2} && parent(s) == m && geometry(s) === g
   end
-  # an Array, not a BitArray: masks are resampled with the kernels
+  # an Array, not a BitArray, which resample fills in one thread
   @test parent(segment(seg, "vessel")) isa Matrix{Bool}
   @test parent(resample(segment(seg, "vessel"), g)) == vessel
   # a segment that fits goes into the first layer with room; a third overlapping one into layer 3
