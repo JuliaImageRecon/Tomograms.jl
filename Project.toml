@@ -7,24 +7,27 @@ authors = ["Niklas Hackelberg <nHackel@users.noreply.github.com> and contributor
 Adapt = "79e6a3ab-5dfb-504d-930d-738a2a938a0e"
 Compat = "34da2185-b29b-5c13-b0c7-acf172513d20"
 Interpolations = "a98d9a8b-a2ab-59e6-89dd-64a1c18fca59"
-KernelAbstractions = "63c18a36-062a-441e-b654-da1e3ab1ce7c"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 
 [weakdeps]
+GPUArraysCore = "46192b85-c4d5-4398-a991-12ede77f4527"
 ImageGeoms = "9ee76f2b-840d-4475-b6d6-e485c9297852"
 ImagePhantoms = "71a99df6-f52c-4da1-bd2a-69d6f37f3252"
+KernelAbstractions = "63c18a36-062a-441e-b654-da1e3ab1ce7c"
 NIfTI = "a3a9e032-41b5-5fc4-967a-a6b7a19844d3"
 
 [extensions]
 TomogramsImageGeomsExt = "ImageGeoms"
 TomogramsImagePhantomsExt = "ImagePhantoms"
+TomogramsKernelAbstractionsExt = ["GPUArraysCore", "KernelAbstractions"]
 TomogramsNIfTIExt = "NIfTI"
 
 [compat]
 Adapt = "4"
 Aqua = "0.8"
 Compat = "4.10"
+GPUArraysCore = "0.2"
 ImageGeoms = "0.11"
 ImagePhantoms = "0.8"
 Interpolations = "0.15, 0.16"

@@ -26,10 +26,10 @@ them, on the CPU or a GPU. Algorithms, file readers and viewers live in other pa
   reductions, give images again.
 - **Transforms** between spaces, checked when they are composed or used.
 - **Resampling** onto another grid, through a transform if the spaces differ. Nearest-neighbor and
-  multilinear interpolation run in one
-  [KernelAbstractions.jl](https://github.com/JuliaGPU/KernelAbstractions.jl) kernel on CPUs and
-  GPUs. B-splines use [Interpolations.jl](https://github.com/JuliaMath/Interpolations.jl) on the
-  CPU. Other packages can add resamplers.
+  multilinear interpolation run in Julia's threads on the CPU and in a
+  [KernelAbstractions.jl](https://github.com/JuliaGPU/KernelAbstractions.jl) kernel on GPUs.
+  B-splines use [Interpolations.jl](https://github.com/JuliaMath/Interpolations.jl) on the CPU.
+  Other packages can add resamplers.
 - **Segmentations**: named segments, such as organs, on a grid; overlapping segments lie in layers.
 - **Extension**: other packages add spaces, resamplers and image types by subtyping.
 - Part of the [JuliaImageRecon](https://github.com/JuliaImageRecon) family.

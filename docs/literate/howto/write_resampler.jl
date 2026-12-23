@@ -119,5 +119,6 @@ end #hide
 #
 # For a GPU, the loop becomes a KernelAbstractions kernel on `KernelAbstractions.get_backend(out)`.
 # The map is `isbits`, so it is passed as a kernel argument (see [`Tomograms.IndexMap`](@ref)). Its
-# element type is that of the data, at least `Float32`. The kernel in `src/resampling/kernels.jl` is
-# a model.
+# element type is that of the data, at least `Float32`. The kernel in
+# `ext/TomogramsKernelAbstractionsExt.jl` and the functions it calls in `src/resampling/kernels.jl`
+# are a model.
