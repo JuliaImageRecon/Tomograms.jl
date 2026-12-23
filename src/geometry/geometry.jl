@@ -39,8 +39,9 @@ at
 
 `W` is the length of `origin` or `center`, or the number of rows of `direction`. `W > N` describes
 a grid of lower dimension in a larger space, such as a slice of a 3D volume (see `g[inds...]` and
-[`Tomograms.subgrid`](@ref)). The package never converts lengths: all geometries that meet must
-use the same unit. A value of `-0.0` in spacing, voxel size, origin or direction is stored as `0.0`.
+[`Tomograms.subgrid`](@ref)). The package never converts the lengths of a geometry: all geometries
+that meet must use the same unit. A value of `-0.0` in spacing, voxel size, origin or direction is
+stored as `0.0`.
 
 Throws an `ArgumentError` for:
 

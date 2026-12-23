@@ -1,6 +1,6 @@
 using Documenter, Literate, Tomograms
 # loaded before makedocs, so that the methods of the extensions are documented
-using ImageGeoms, ImagePhantoms
+using ImageGeoms, ImagePhantoms, NIfTI
 
 # Examples are Literate scripts in literate/<section>/, rendered to src/generated/<section>/
 # and run when the documentation is built.
@@ -14,7 +14,8 @@ DocMeta.setdocmeta!(Tomograms, :DocTestSetup, :(using Tomograms); recursive=true
 
 makedocs(;
   modules=[Tomograms, Base.get_extension(Tomograms, :TomogramsImageGeomsExt),
-           Base.get_extension(Tomograms, :TomogramsImagePhantomsExt)],
+           Base.get_extension(Tomograms, :TomogramsImagePhantomsExt),
+           Base.get_extension(Tomograms, :TomogramsNIfTIExt)],
   sitename="Tomograms.jl",
   pagesonly=true,
   checkdocs=:exports,
@@ -56,6 +57,7 @@ makedocs(;
       "Resampling" => "api/resampling.md",
       "Segmentations" => "api/segmentations.md",
       "ImageGeoms and ImagePhantoms" => "api/extensions.md",
+      "NIfTI Files" => "api/nifti.md",
       "Conventions of Formats and Packages" => "generated/reference/formats.md",
       "Related Packages" => "related.md",
     ],
