@@ -23,7 +23,7 @@ g = geometry(img)
 ```
 
 The grid lies in [`RAS`](@ref), the patient space of NIfTI: `+x` points to the patient's right, `+y`
-to the front and `+z` to the head. A file does not name its dimensions, so they are `x1`, `x2` and
+to the front and `+z` to the head. This file does not name its dimensions, so they are `x1`, `x2` and
 `x3`. In this file they run along `x`, `y` and `z`, so the direction is `axis-aligned` and `img[x3=k]`
 is an axial slice. In other files they may run in another order or be tilted; the columns of the
 direction then say where `x1`, `x2` and `x3` point.
@@ -53,46 +53,71 @@ Tomogram(::NIfTI.NIVolume)
 
 ## Writing
 
-A file keeps the values, the positions of a grid in [`LPS`](@ref) or RAS (written in RAS), and the
-times of a dimension `time`. It has its lengths in millimeters; give the unit of a grid in other
-units, as in `niwrite(path, img; unit="m")` for the meters of MPI. An example in LPS:
+Every program reads the values of a file and its header, which keeps the positions of a grid in
+[`LPS`](@ref) or RAS (written in RAS) and the times of a dimension `time`. The rest goes into a
+header extension, which other programs skip: a description of the image in TOML, from which
+`Tomogram(niread(path))` gives back the image as it was, with the names and axes of its dimensions,
+the grid with its space, `Bool` values and the segments of a [`Segmentation`](@ref). The metadata
+of the image is not written; `meta` adds a dictionary of your own. A file has its lengths in
+millimeters; give the unit of a grid in other units, as in `niwrite(path, img; unit="m")` for the
+meters of MPI. An example in LPS:
 
 ```@example nifti
 g = GridGeometry((64, 64, 32); spacing=(0.5, 0.5, 1.0), center=(0, 0, 0), space=LPS())
 img = Tomogram(rand(Float32, 64, 64, 32, 3), g;
                axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
-                     time=NumericAxis(0:2; unit="s")))
+                     echo=NumericAxis([2.1, 4.6, 7.1]; unit="ms")))
 path = joinpath(mktempdir(), "image.nii.gz")
-niwrite(path, img)
+niwrite(path, img; meta=Dict("subject" => "07"))
 
 back = Tomogram(niread(path))
-g_ras = transform_geometry(g, transform_between(LPS(), RAS()))
-# the same values, times and grid, now in RAS
-summary(back), parent(back) == parent(img), axis(back, :time) == 0:2, geometry(back) ≈ g_ras
+# the same values, echo times and grid, and the dictionary
+summary(back), parent(back) == parent(img), axis(back, :echo) == axis(img, :echo), geometry(back) == g, meta(back)
 ```
+
+This is the description in the file; other programs see the header alone, with the grid in RAS and
+the echoes as dimension 4, without their times:
+
+```@example nifti
+print(rstrip(String(copy(niread(path).extensions[1].edata)), '\0'))
+```
+
+The description counts only while the file has the values, positions and times that `niwrite`
+wrote. A program that changes the file may keep the extension, as nibabel does; `Tomogram` then
+warns and reads the header alone. Of spaces, Tomograms knows LPS, RAS and [`DefaultSpace`](@ref)
+by name; a grid in another space comes back in DefaultSpace, with a warning.
 
 `niwrite` needs a grid of three dimensions: select a single slice with a range, `img[z=16:16]`
 instead of `img[z=16]`, and it keeps its position and thickness.
 
 NIfTI has codes only for patient and template coordinates, so of a grid in another space, such as
-[`DefaultSpace`](@ref) or the space of a scanner, a file keeps only the voxel widths, and programs
-differ in how they orient the image. To keep the positions, give the grid `space=LPS()` or
+DefaultSpace or the space of a scanner, the header keeps only the voxel widths, and other programs
+differ in how they orient the image. For them to place it too, give the grid `space=LPS()` or
 `space=RAS()` if its coordinates are the patient's, or map it there with a transform from its space
 (see [Define a Space](@ref)).
 
-Other dimensions, such as echoes or contrasts, follow the grid and `time` in the same file, without
-their names and values; those of size 1 are left out. FSLeyes, ITK-SNAP and MRIcroGL show files of
-all dimensions, but not every program reads every file:
+Other dimensions, such as echoes or contrasts, follow the grid and `time` in the same file; those of
+size 1 are left out of the header. FSLeyes, ITK-SNAP and MRIcroGL show files of all dimensions, but not every
+program reads every file:
 
-- AFNI reads at most 4 dimensions, SimpleITK at most 5. Write one file per contrast,
-  `img[contrast=k]`.
+- AFNI reads at most 4 dimensions, SimpleITK at most 5. `split=:contrast` writes one file per
+  contrast.
 - 3D Slicer 5.12 and `antsRegistration -d 3` load only the first volume of a file with more than 3
-  dimensions, without its orientation. Write one file per volume, `img[contrast=k, time=n]`.
+  dimensions, without its orientation. `split=(:contrast, :time)` writes one file per volume.
 - Of complex values, as MRI reconstructions have, MRIcroGL shows the real part, and programs built
   on ITK, such as `antsRegistration`, may read the product of real and imaginary part. Write the
   magnitude, `abs.(img)`.
 
+Each file of a split holds its part of the image, and all of them give back the whole:
+
+```@example nifti
+paths = niwrite(joinpath(mktempdir(), "image.nii.gz"), img; split=:echo)
+part = Tomogram(niread(paths[2]))
+basename.(paths), summary(part), axis(part, :echo), parent(Tomogram(niread.(paths))) == parent(img)
+```
+
 ```@docs
 NIfTI.niwrite(::AbstractString, ::AbstractTomogram)
 NIfTI.NIVolume(::AbstractTomogram)
+Tomogram(::AbstractVector{<:NIfTI.NIVolume})
 ```
