@@ -78,8 +78,8 @@ end
   @test parent(phantom(GridGeometry((1, 1, 1); spacing=(1.0, 1.0, 0.0)), slab; oversample=8))[1] == 1
 end
 
-@testitem "NIfTI: export" tags = [:extensions] begin
-  using NIfTI, JLArrays, Adapt
+@testitem "NIfTI: export" tags = [:extensions, :gpu] setup = [Device] begin
+  using NIfTI
   # a grid in LPS, turned by 90 degrees about z, with z flipped; the echoes come before the grid
   g = GridGeometry((4, 3, 2); spacing=(0.5, 2.0, 1.25), origin=(10.0, -20.0, 30.0),
                    direction=[0 -1 0; 1 0 0; 0 0 -1], space=LPS())
@@ -104,9 +104,9 @@ end
   mask = Tomogram(rand(Bool, 4, 3, 2), g)
   @test NIVolume(mask).raw == parent(mask) && eltype(NIVolume(mask).raw) == UInt8
   # data on a GPU is copied to the CPU, without scalar indexing
-  JLArrays.allowscalar(false)
-  @test NIVolume(adapt(JLArray, img)).raw == vol.raw
-  JLArrays.allowscalar(true)
+  allowscalar(false)
+  @test NIVolume(adapt(DeviceArray, img)).raw == vol.raw
+  allowscalar(true)
   # more entries along a dimension than the 16 bits of NIfTI-1 hold, as in 12 minutes of MPI frames, need
   # a NIfTI-2 file
   long = Tomogram(zeros(UInt8, 1, 1, 1, 32768), GridGeometry((1, 1, 1); space=LPS()))
@@ -127,12 +127,13 @@ end
     data = rand(T, 5, 4, 3, 2, 2)
     @test_logs niwrite(path, Tomogram(data, g))
     back = @test_logs Tomogram(niread(path))
-    @test parent(back) == data && eltype(back) == T
-    # the same voxels, written in RAS, up to the Float32 of the header
+    @test parent(back) == data && eltype(back) == T && geometry(back) == g
+    # without the description, as for other programs: the same voxels in RAS, up to the Float32 of the header
+    vol = NIVolume(Tomogram(data, g))
+    empty!(vol.extensions)
     ras = sp == RAS() ? g : transform_geometry(g, transform_between(LPS(), RAS()))
-    @test space(back) == RAS() && isapprox(geometry(back), ras)
+    @test space(Tomogram(vol)) == RAS() && isapprox(geometry(Tomogram(vol)), ras)
     # the qform, which a reader may prefer to the sform, places them the same
-    vol = niread(path)
     vol.header.sform_code = 0
     @test isapprox(geometry(Tomogram(vol)), ras; atol=1e-4)
   end
@@ -146,10 +147,11 @@ end
   back = Tomogram(niread(path))
   @test parent(back) == data && isapprox(geometry(back), g)
   # a grid there with another origin, as a centered grid or a crop, or another direction loses the
-  # positions of its voxels, with a warning
+  # positions of its voxels for other programs, with a warning; the description keeps them
   for other in (GridGeometry((4, 3, 2); spacing=(0.5, 2.0, 1.25), center=(0, 0, 0)),
                 GridGeometry((4, 3, 2); spacing=(0.5, 2.0, 1.25), direction=[1 0 0; 0 1 0; 0 0 -1]))
-    @test_logs (:warn, r"grid in DefaultSpace, not its origin and direction") NIVolume(Tomogram(data, other))
+    @test_logs (:warn, r"grid in DefaultSpace, not its origin and direction") niwrite(path, Tomogram(data, other))
+    @test niread(path).header.sform_code == 0 && geometry(Tomogram(niread(path))) == other
   end
 end
 
@@ -161,13 +163,17 @@ end
   scanner(; kw...) = Tomogram(rand(Float32, 4, 3, 2), GridGeometry((4, 3, 2); spacing=(0.002, 0.002, 0.001),
                                                                     space=Scanner(), kw...))
   @test_throws ["ArgumentError", "unit=\"m\""] NIVolume(scanner())
-  # its positions are lost, with one warning per grid, also for several images on it
+  # other programs lose its positions, with one warning per grid, also for several images on it
   path = joinpath(mktempdir(), "mpi.nii")
   @test_logs (:warn, r"grid in Scanner, not its origin and direction") (:warn, r"grid in Scanner") begin
     foreach(_ -> niwrite(path, scanner(); unit="m"), 1:3)
     niwrite(path, scanner(; origin=(0.01, 0.0, 0.0)); unit="m")
   end
   @test niread(path).header.pixdim[2:4] == (2, 2, 1) && niread(path).header.xyzt_units == 2
+  # the description keeps the grid in meters, which comes back in DefaultSpace, with a warning, as Tomograms does
+  # not know the space by name
+  back = @test_logs (:warn, r"lies in Scanner, a space that Tomograms does not know") Tomogram(niread(path))
+  @test geometry(back) == GridGeometry((4, 3, 2); spacing=(0.002, 0.002, 0.001), origin=(0.01, 0.0, 0.0))
   # a slice without extent, as of a 2D calibration, is 1 mm thick in the file
   flat = GridGeometry((4, 3, 1); spacing=(0.002, 0.002, 0.0), space=Scanner())
   vol = @test_logs (:warn, r"grid in Scanner") NIVolume(Tomogram(rand(Float32, 4, 3, 1), flat); unit="m")
@@ -199,6 +205,8 @@ end
           coil=Base.OneTo(1), repetition=Base.OneTo(1))
   vol = NIVolume(Tomogram(data, slice(4.0); axes))
   @test vol.header.pixdim[2:4] == (0.5, 2, 4) && vol.raw == data[:, :, :, :, 1, 1]
+  @test geometry(Tomogram(vol)) == slice(4.0)
+  empty!(vol.extensions)
   @test geometry(Tomogram(vol)) ≈ transform_geometry(slice(4.0), transform_between(LPS(), RAS()))
   # a width of 1, at the same place, if the thickness is unknown, as in simulated data
   flat = NIVolume(Tomogram(data, slice(0.0); axes))
@@ -223,9 +231,9 @@ end
   vol = NIVolume(img)
   @test vol.raw == permutedims(data, (2, 3, 4, 5, 1))
   @test (vol.header.toffset, vol.header.pixdim[5], vol.header.xyzt_units) == (0, 0.0215f0, 2 + 8)
-  path = joinpath(mktempdir(), "series.nii")
-  niwrite(path, img)
-  back = Tomogram(niread(path))
+  # the header alone, as for other programs
+  empty!(vol.extensions)
+  back = Tomogram(vol)
   @test dims(back) == (:x1, :x2, :x3, :time, :dim_5)
   # the step as the Float32 of the header
   @test isapprox(axis(back, :time), frames; rtol=1e-6) && Tomograms.unit(axis(back, :time)) == "s"
@@ -242,7 +250,8 @@ end
   @test (@test_logs written(NumericAxis([2.0, 2.5, 3.0, 3.5]; unit="s"))) == (2, 0.5, 2 + 8)
   @test (@test_logs written(NumericAxis(0:250:1000; unit=u"μs"))) == (0, 250, 2 + 24)
   @test written(NumericAxis([0.0, 2.01, 4.0, 6.0]; unit="s")) == (0, 2, 2 + 8)
-  # other times are lost, with one warning per axis: in minutes, without a unit, in uneven steps, equal
+  # other times are lost for other programs, with one warning per axis: in minutes, without a unit, in uneven
+  # steps, equal
   lost = (NumericAxis(1:3; unit="min"), NumericAxis(0:4), 0:0.5:2, NumericAxis([0.0, 1.0, 2.05, 3.0]; unit="s"),
           NumericAxis([1.0, 1.0, 1.0]; unit="s"))
   for t in lost
@@ -330,4 +339,117 @@ end
   @test rewritten(A) == A
   A[1, 2] = 8e-6
   @test isapprox(rewritten(A), A; atol=1e-5)
+end
+
+@testitem "NIfTI: description" tags = [:extensions] begin
+  using NIfTI
+  path = joinpath(mktempdir(), "img.nii.gz")
+  same(a, b) = parent(a) == parent(b) && eltype(a) == eltype(b) && Tomograms.domain(a) == Tomograms.domain(b)
+  roundtrip(img; kw...) = (niwrite(path, img; kw...); Tomogram(niread(path)))
+  # an MRI reconstruction as from MRIReco: an oblique grid in LPS with gaps between the slices, echo times in ms,
+  # coils and one repetition, which the header leaves out; it comes back as it was, with the dictionary of the user
+  c, s = cosd(20), sind(20)
+  g = GridGeometry((4, 3, 2); spacing=(0.5, 2.0, 5.0), voxelsize=(0.5, 2.0, 4.0), origin=(12.5, -40.25, 7.0),
+                   direction=[1 0 0; 0 c -s; 0 s c], space=LPS())
+  axes = (x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), echo=NumericAxis([2.1, 4.6]; unit="ms"), coil=Base.OneTo(3),
+          repetition=Base.OneTo(1))
+  mri = Tomogram(rand(ComplexF32, 4, 3, 2, 2, 3, 1), g; axes, meta=(quantity="MR signal",))
+  user = Dict("subject" => "07", "flip angle" => 15, "sequence" => Dict("TR" => 25.0))
+  back = @test_logs roundtrip(mri; meta=user)
+  @test same(back, mri) && Tomograms.unit(axis(back, :echo)) == "ms" && meta(back) == user
+  # the metadata of the image is not written
+  @test meta(roundtrip(mri)) == NamedTuple()
+  # labels, other vectors and Bool values on the centered grid of a CT in DefaultSpace
+  ct = GridGeometry((4, 3, 2); spacing=(0.7, 0.7, 1.5), center=(0, 0, 0))
+  img = Tomogram(rand(Bool, 2, 4, 3, 2, 2, 2), ct; axes=(contrast=CategoricalAxis(["T1", "T2"]), x=GridAxis(1),
+                 y=GridAxis(2), z=GridAxis(3), coil=CategoricalAxis([3, 7]), b=[0.0, 1000.0]))
+  @test same((@test_logs (:warn, r"grid in DefaultSpace, not its origin") roundtrip(img)), img)
+  # a segmentation with two layers keeps its segments, without their meta
+  labels = Tomogram(rand(UInt8.(0:2), 4, 3, 2, 2), g; axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
+                                                          layer=LayerAxis(2)))
+  seg = Segmentation(labels, [Segment("liver", 1, 1, (color=:red,)), Segment("vessel", 1, 2), Segment("tumor", 2, 1)])
+  back = roundtrip(seg)
+  @test back isa Segmentation && same(back, seg)
+  @test segments(back) == [Segment("liver", 1, 1), Segment("vessel", 1, 2), Segment("tumor", 2, 1)]
+  # also without segments, as from Segmentation(g)
+  back = roundtrip(Segmentation(g))
+  @test back isa Segmentation && isempty(segments(back))
+  # an MPI series in meters, in a space that Tomograms does not know by name, in a NIfTI-2 file: the grid comes
+  # back in DefaultSpace, with a warning, and the frames in the order of the image
+  struct Calibration <: AbstractSpace end
+  frames = NumericAxis(range(0.0; step=0.0215, length=5); unit="s")
+  grid(space) = GridGeometry((4, 3, 2); spacing=(0.002, 0.002, 0.001), center=(0.0, 0.0, 0.01), space)
+  mpi = Tomogram(rand(Float32, 2, 4, 3, 2, 5), grid(Calibration());
+                 axes=(contrast=Base.OneTo(2), x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), time=frames))
+  back = @test_logs (:warn, r"grid in Calibration, not its origin") (:warn, r"lies in Calibration") begin
+    roundtrip(mpi; unit="m", nifti2=true)
+  end
+  @test parent(back) == parent(mpi) && dims(back) == dims(mpi) && axis(back, :time) == frames
+  @test geometry(back) == grid(DefaultSpace())
+  # axis values that TOML does not hold are left out, with a warning; a meta that it does not hold is refused
+  sym = Tomogram(rand(Float32, 4, 3, 2, 2), g; axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
+                                                    contrast=CategoricalAxis([:T1, :T2])))
+  @test axis((@test_logs (:warn, r"entries along contrast") roundtrip(sym)), :contrast) == Base.OneTo(2)
+  # once also when a split writes them into every part
+  paths = @test_logs (:warn, r"entries along contrast") niwrite(joinpath(mktempdir(), "sym.nii"), sym; split=:contrast)
+  @test axis(Tomogram(niread.(paths)), :contrast) == Base.OneTo(2)
+  for meta in (Dict("sequence" => :gre), Dict(1 => "07"))
+    @test_throws ["ArgumentError", "dictionary that TOML holds"] niwrite(path, mri; meta)
+  end
+  # a description of another format version, as from a later version of Tomograms, is left with a warning
+  vol = NIVolume(mri)
+  later = replace(String(copy(vol.extensions[1].edata)), "tomograms_format = 1" => "tomograms_format = 2")
+  vol.extensions[1] = NIfTI.NIfTIExtension(0, Vector{UInt8}(later))
+  @test dims(@test_logs (:warn, r"format version 2") Tomogram(vol)) == (:x1, :x2, :x3, :dim_4, :dim_5)
+end
+
+@testitem "NIfTI: changed files" tags = [:extensions] begin
+  using NIfTI
+  # the description counts only while the file has the values, positions and times that were written: after
+  # another value, as from a filter, scaled values, another position, as from a reorientation, or another time
+  # step, the image comes from the header, with a warning
+  img = Tomogram(rand(Float32, 4, 3, 2, 2), GridGeometry((4, 3, 2); space=LPS());
+                 axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), echo=NumericAxis([2.1, 4.6]; unit="ms")))
+  for change! in (vol -> vol.raw[1] += 1, vol -> vol.header.scl_slope = 2,
+                  vol -> vol.header.srow_x = .-vol.header.srow_x,
+                  vol -> vol.header.pixdim = Base.setindex(vol.header.pixdim, 2, 5))
+    vol = NIVolume(img)
+    change!(vol)
+    @test dims(@test_logs (:warn, r"no longer those that niwrite") Tomogram(vol)) == (:x1, :x2, :x3, :dim_4)
+  end
+end
+
+@testitem "NIfTI: split" tags = [:extensions] begin
+  using NIfTI
+  dir = mktempdir()
+  same(a, b) = parent(a) == parent(b) && eltype(a) == eltype(b) && Tomograms.domain(a) == Tomograms.domain(b)
+  g = GridGeometry((4, 3, 2); spacing=(0.5, 2.0, 5.0), origin=(12.5, -40.25, 7.0), space=LPS())
+  img = Tomogram(rand(ComplexF32, 4, 3, 2, 3, 2), g; axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3),
+                 echo=NumericAxis([2.1, 4.6, 7.1]; unit="ms"), coil=Base.OneTo(2)))
+  # one file per echo, of 4 dimensions for other programs; each file is its part of the image
+  paths = niwrite(joinpath(dir, "gre.nii.gz"), img; split=:echo)
+  @test basename.(paths) == ["gre_echo-1.nii.gz", "gre_echo-2.nii.gz", "gre_echo-3.nii.gz"]
+  @test size(niread(paths[2])) == (4, 3, 2, 2) && same(Tomogram(niread(paths[2])), img[echo=2:2])
+  # all files, in any order, give back the image, also when split along two dimensions
+  @test same(Tomogram(niread.(reverse(paths))), img)
+  both = niwrite(joinpath(dir, "gre.nii"), img; split=(:echo, :coil))
+  @test basename(both[4]) == "gre_echo-1_coil-2.nii" && same(Tomogram(niread.(both)), img)
+  # the indices have leading zeros, so that the files sort in their order
+  t = Tomogram(rand(Float32, 4, 3, 2, 10), g; axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), t=1:10))
+  @test basename.(niwrite(joinpath(dir, "t.nii"), t; split=:t))[[1, 10]] == ["t_t-01.nii", "t_t-10.nii"]
+  # a vector of numbers keeps its type, also with the values 1 and 2
+  b = Tomogram(rand(Float32, 4, 3, 2, 2), g; axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), b=[1.0, 2.0]))
+  @test axis(Tomogram(niread.(niwrite(joinpath(dir, "b.nii"), b; split=:b))), :b) isa Vector{Float64}
+  # refused: a missing or repeated part, parts of different writes, a changed part, a grid dimension, a segmentation
+  @test_throws ["ArgumentError", "not the 3 parts"] Tomogram(niread.(paths[1:2]))
+  @test_throws ["ArgumentError", "not the 3 parts"] Tomogram(niread.(paths[[1, 3, 3]]))
+  other = niwrite(joinpath(dir, "other.nii"), img; split=:echo)
+  @test_throws ["ArgumentError", "different images"] Tomogram(niread.([paths[1:2]; other[3]]))
+  vols = niread.(paths)
+  vols[2].raw[1] += 1
+  @test_logs (:warn, r"no longer") (@test_throws ["ArgumentError", "file 2 of 3 is not an unchanged"] Tomogram(vols))
+  @test_throws ["ArgumentError", "outside the grid"] niwrite(joinpath(dir, "z.nii"), img; split=:z)
+  seg = Segmentation(Tomogram(zeros(UInt8, 4, 3, 2, 2), g; axes=(x=GridAxis(1), y=GridAxis(2), z=GridAxis(3), t=1:2)),
+                     Segment[])
+  @test_throws ["ArgumentError", "segmentations"] niwrite(joinpath(dir, "seg.nii"), seg; split=:t)
 end

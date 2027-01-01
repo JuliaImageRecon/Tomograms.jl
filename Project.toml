@@ -5,11 +5,13 @@ authors = ["Niklas Hackelberg <nHackel@users.noreply.github.com> and contributor
 
 [deps]
 Adapt = "79e6a3ab-5dfb-504d-930d-738a2a938a0e"
+CRC32c = "8bf52ea8-c179-5cab-976a-9e18b702a9bc"
 Compat = "34da2185-b29b-5c13-b0c7-acf172513d20"
 Interpolations = "a98d9a8b-a2ab-59e6-89dd-64a1c18fca59"
 KernelAbstractions = "63c18a36-062a-441e-b654-da1e3ab1ce7c"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 
 [weakdeps]
 ImageGeoms = "9ee76f2b-840d-4475-b6d6-e485c9297852"
@@ -24,6 +26,7 @@ TomogramsNIfTIExt = "NIfTI"
 [compat]
 Adapt = "4"
 Aqua = "0.8"
+CRC32c = "1"
 Compat = "4.10"
 ImageGeoms = "0.11"
 ImagePhantoms = "0.8"
@@ -34,6 +37,7 @@ LinearAlgebra = "1"
 NIfTI = "0.6.4"
 StaticArrays = "1"
 Statistics = "1"
+TOML = "1"
 Test = "1"
 TestItemRunner = "1"
 Unitful = "1"

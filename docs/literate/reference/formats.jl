@@ -74,8 +74,9 @@ Tomograms.origin(transform_geometry(g, transform_between(RAS(), LPS())))
 # An sform may also contain a shear, which a [`GridGeometry`](@ref) does not represent: its
 # direction must have orthonormal columns.
 #
-# With NIfTI.jl loaded, `Tomogram(niread(path))` does this conversion, in RAS for patient coordinates,
-# and refuses a shear; `niwrite(path, img)` does the reverse (see [NIfTI Files](@ref)).
+# With NIfTI.jl loaded, `Tomogram(niread(path))` does this conversion for files of other programs, in
+# RAS for patient coordinates, and refuses a shear; `niwrite(path, img)` does the reverse (see
+# [NIfTI Files](@ref)).
 #
 # ## ImageGeoms.jl
 #
