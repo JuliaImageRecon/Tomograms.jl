@@ -120,5 +120,8 @@ end
   allowscalar(false)
   r = resample(adapt(DeviceArray, img), bed, ts)
   @test parent(r) isa DeviceArray && Array(parent(r)) == parent(resample(img, bed, ts))
+  # with the frames first, resample! gets views of the output that are not DeviceArrays themselves
+  tfirst = permutedims(img, (4, 1, 2, 3))
+  @test Array(parent(resample(adapt(DeviceArray, tfirst), bed, ts))) == parent(resample(tfirst, bed, ts))
   allowscalar(true)
 end
